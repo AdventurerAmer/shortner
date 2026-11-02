@@ -16,7 +16,7 @@ func QueryRow(ctx context.Context, db *sql.DB, query string, args ...any) *sql.R
 func Exec(ctx context.Context, db *sql.DB, query string, args ...any) (sql.Result, error) {
 	tx := txFromContext(ctx)
 	if tx == nil {
-		return db.ExecContext(ctx, query, args)
+		return db.ExecContext(ctx, query, args...)
 	}
-	return tx.ExecContext(ctx, query, args)
+	return tx.ExecContext(ctx, query, args...)
 }

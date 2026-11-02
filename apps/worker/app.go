@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/AdventurerAmer/shortner/config"
-	"github.com/AdventurerAmer/shortner/internal/core/domain"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
 	"github.com/AdventurerAmer/shortner/logging"
 	"github.com/AdventurerAmer/shortner/telemetry"
@@ -17,22 +16,20 @@ import (
 
 type App struct {
 	*config.Worker
-	cfg      *config.Config
-	consumer ports.Consumer
-	logger   *logging.Logger
+	cfg    *config.Config
+	logger *logging.Logger
 }
 
-func New(workerCfg *config.Worker, cfg *config.Config, consumer ports.Consumer, logger *logging.Logger) *App {
+func New(workerCfg *config.Worker, cfg *config.Config, logger *logging.Logger) *App {
 	app := &App{
-		Worker:   workerCfg,
-		cfg:      cfg,
-		consumer: consumer,
-		logger:   logger,
+		Worker: workerCfg,
+		cfg:    cfg,
+		logger: logger,
 	}
 	return app
 }
 
-func (app *App) Run(handlers map[domain.Topic]ports.ConsumerHandlerFunc) error {
+func (app *App) Run(handlers map[ports.Consumer]ports.ConsumerHandlerFunc) error {
 	logger := app.logger
 
 	shutdown, err := telemetry.New(app.cfg, app.Name, app.Version)
@@ -51,18 +48,17 @@ func (app *App) Run(handlers map[domain.Topic]ports.ConsumerHandlerFunc) error {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	msgCh := app.consumer.Receive(sigCtx)
 	done := make(chan struct{})
-
-	logger.Info("consumer started")
-	defer logger.Info("consumer ended")
 
 	var wg sync.WaitGroup
 
-	for _, handler := range handlers {
+	for consumer, handler := range handlers {
 		wg.Go(func() {
+			logger.Info("consumer started")
+			defer logger.Info("consumer ended")
+			msgCh := consumer.Receive(sigCtx)
 			for msg := range msgCh {
-				if err := app.handleMsg(ctx, msg, handler); err != nil {
+				if err := app.handleMsg(ctx, consumer, msg, handler); err != nil {
 					logger.Error("failed to handle message", "error", err)
 				}
 			}
@@ -85,7 +81,7 @@ func (app *App) Run(handlers map[domain.Topic]ports.ConsumerHandlerFunc) error {
 	return nil
 }
 
-func (app *App) handleMsg(ctx context.Context, msg ports.ConsumerMessage, h ports.ConsumerHandlerFunc) error {
+func (app *App) handleMsg(ctx context.Context, consumer ports.Consumer, msg ports.ConsumerMessage, h ports.ConsumerHandlerFunc) error {
 	start := time.Now()
 
 	defer func() {
@@ -94,24 +90,24 @@ func (app *App) handleMsg(ctx context.Context, msg ports.ConsumerMessage, h port
 		telemetry.RequestsCounter.Add(ctx, 1)
 	}()
 
-	if err := app.consumer.Consume(ctx, msg, h); err != nil {
+	if err := consumer.Consume(ctx, msg, h); err != nil {
 		return fmt.Errorf("'consumer.Consume' failed: %w", err)
 	}
 
-	if err := app.ackMsg(ctx, msg); err != nil {
+	if err := app.ackMsg(ctx, consumer, msg); err != nil {
 		return fmt.Errorf("'app.ackMsg' failed: %w", err)
 	}
 
 	return nil
 }
 
-func (app *App) ackMsg(ctx context.Context, msg ports.ConsumerMessage) error {
+func (app *App) ackMsg(ctx context.Context, consumer ports.Consumer, msg ports.ConsumerMessage) error {
 	var lastErr error
 	for range app.AckRetries {
 		err := func() error {
 			dctx, cancel := context.WithTimeout(ctx, app.AckTimeout)
 			defer cancel()
-			if err := app.consumer.Ack(dctx, msg); err != nil {
+			if err := consumer.Ack(dctx, msg); err != nil {
 				return fmt.Errorf("'consumer.Ack' failed: %w", err)
 			}
 			return nil

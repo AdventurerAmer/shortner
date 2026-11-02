@@ -21,7 +21,7 @@ type AuthService interface {
 type RegisterRequest struct {
 	Email       string `json:"email" validate:"required,email"`
 	DisplayName string `json:"displayName" validate:"required,min=3,max=32"`
-	Password    string `json:"password" validate:"required,len=8,max=128"`
+	Password    string `json:"password" validate:"required,min=8,max=128"`
 }
 
 type RegisterResponse struct {
@@ -30,7 +30,7 @@ type RegisterResponse struct {
 
 type LoginRequest struct {
 	Email    string `json:"email" validate:"required,email"`
-	Password string `json:"password" validate:"required,len=8,max=128"`
+	Password string `json:"password" validate:"required,min=8,max=128"`
 }
 
 type LoginResponse struct {

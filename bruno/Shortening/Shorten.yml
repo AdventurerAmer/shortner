@@ -1,0 +1,21 @@
+info:
+  name: Shorten
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: http://localhost:3030/v1/shorten
+  body:
+    type: json
+    data: |-
+      {
+        "longURL": "https://www.youtube.com/watch?v=8CENhRZmRBc"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

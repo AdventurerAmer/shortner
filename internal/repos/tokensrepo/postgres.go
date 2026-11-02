@@ -75,8 +75,7 @@ func (repo *postgresRepo) GetLast(ctx context.Context, userId string, tokenType 
 func (repo *postgresRepo) Update(ctx context.Context, token *domain.Token) error {
 	query := `
 		UPDATE tokens
-		SET used_at = $1
-		SET is_revoked = $2
+		SET used_at = $1, is_revoked = $2
 		WHERE id = $3
 	`
 	if _, err := postgresutils.Exec(ctx, repo.db, query, token.UsedAt, token.IsRevoked, token.Id); err != nil {

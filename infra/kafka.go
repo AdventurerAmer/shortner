@@ -52,11 +52,12 @@ func NewKafkaReader(cfg config.Kafka, groupId string, topic domain.Topic) *kafka
 	}
 
 	readerCfg := kafka.ReaderConfig{
-		Brokers:     []string{cfg.Addr()},
-		Topic:       string(topic),
-		GroupID:     groupId,
-		StartOffset: kafka.LastOffset,
-		Dialer:      dialer,
+		Brokers:        []string{cfg.Addr()},
+		Topic:          string(topic),
+		GroupID:        groupId,
+		StartOffset:    kafka.FirstOffset,
+		Dialer:         dialer,
+		CommitInterval: 0,
 	}
 	reader := kafka.NewReader(readerCfg)
 	return reader
@@ -73,9 +74,7 @@ func PingKafka(ctx context.Context, cfg config.Kafka) error {
 		SASLMechanism: mechanism,
 	}
 
-	addr := fmt.Sprintf("%s:%d", cfg.Host, cfg.Port)
-
-	conn, err := dialer.DialContext(ctx, "tcp", addr)
+	conn, err := dialer.DialContext(ctx, "tcp", cfg.Addr())
 	if err != nil {
 		return fmt.Errorf("failed to connect to broker: %w", err)
 	}

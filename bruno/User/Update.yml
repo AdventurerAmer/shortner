@@ -1,0 +1,24 @@
+info:
+  name: Update
+  type: http
+  seq: 2
+
+http:
+  method: PUT
+  url: http://localhost:3033/api/v1/users/me
+  body:
+    type: json
+    data: |-
+      {
+        "displayName": "somebody"
+      }
+  auth:
+    type: bearer
+    token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJTaG9ydG5lciIsInN1YiI6IjVlOWQ4YmQ0LWRkZjMtNGI3OC1hZGM1LTI3ODFkOGEwMDUxYyIsImV4cCI6MTc5MzcwMjkyNiwiaWF0IjoxNzkzNjE2NTI2fQ.ZW40TAAXrMoOCshQMqTZw-CmdKM4YSdOdOniNGBdt4o
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

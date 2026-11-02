@@ -14,7 +14,6 @@ PHONY: users
 users:
 	@go run ./cmd/services/users -env-file=.env.local
 
-
 PHONY: auth
 auth:
 	@go run ./cmd/services/auth -env-file=.env.local
@@ -22,6 +21,10 @@ auth:
 PHONY: clicks
 clicks:
 	@go run ./cmd/workers/clicks -env-file=.env.local
+
+PHONY: email
+email:
+	@go run ./cmd/workers/email -env-file=.env.local
 
 PHONY: postgres
 postgres:

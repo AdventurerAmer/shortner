@@ -98,6 +98,10 @@ func (srv *service) Register(ctx context.Context, req ports.RegisterRequest) (po
 	return resp, user, nil
 }
 
+type jwtClaims struct {
+	jwt.RegisteredClaims
+}
+
 func (srv *service) Login(ctx context.Context, req ports.LoginRequest) (ports.LoginResponse, error) {
 	if err := validation.Validate(req); err != nil {
 		return ports.LoginResponse{}, fmt.Errorf("validation failed: %w", err)
@@ -122,14 +126,16 @@ func (srv *service) Login(ctx context.Context, req ports.LoginRequest) (ports.Lo
 	}
 
 	now := time.Now().UTC()
-	claims := jwt.RegisteredClaims{
-		Subject:   user.Id,
-		Issuer:    srv.JWTIssuer,
-		IssuedAt:  jwt.NewNumericDate(now),
-		ExpiresAt: jwt.NewNumericDate(now.Add(srv.JWTTokenExpiresAfter)),
+	claims := jwtClaims{
+		RegisteredClaims: jwt.RegisteredClaims{
+			Subject:   user.Id,
+			Issuer:    srv.JWTIssuer,
+			IssuedAt:  jwt.NewNumericDate(now),
+			ExpiresAt: jwt.NewNumericDate(now.Add(srv.JWTTokenExpiresAfter)),
+		},
 	}
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-	tokenStr, err := token.SignedString(srv.JWTSecret)
+	tokenStr, err := token.SignedString([]byte(srv.JWTSecret))
 	if err != nil {
 		return ports.LoginResponse{}, fmt.Errorf("'token.SignedString' failed: %w", err)
 	}
@@ -148,17 +154,17 @@ func (srv *service) VerifyToken(ctx context.Context, req ports.VerifyTokenReques
 		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
 			return nil, fmt.Errorf("unexpected signing method")
 		}
-		return srv.JWTSecret, nil
+		return []byte(srv.JWTSecret), nil
 	}
 
-	token, err := jwt.ParseWithClaims(req.Token, &jwt.RegisteredClaims{}, keyFunc)
+	token, err := jwt.ParseWithClaims(req.Token, &jwtClaims{}, keyFunc)
 	if err != nil {
 		return ports.VerifyTokenResponse{}, fmt.Errorf("'jwt.ParseWithClaims' failed: %w", err)
 	}
 
-	claims, ok := token.Claims.(*jwt.RegisteredClaims)
+	claims, ok := token.Claims.(*jwtClaims)
 	if !ok || !token.Valid {
-		return ports.VerifyTokenResponse{}, fmt.Errorf("invalid or expired token")
+		return ports.VerifyTokenResponse{}, errs.NewFailedPrecondition("invalid or expired token")
 	}
 	resp := ports.VerifyTokenResponse{
 		UserId: claims.Subject,

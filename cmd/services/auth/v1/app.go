@@ -4,8 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"net/http"
-	"strings"
 
 	"github.com/AdventurerAmer/shortner/apps/web"
 	"github.com/AdventurerAmer/shortner/async/goorch"
@@ -14,8 +12,8 @@ import (
 	"github.com/AdventurerAmer/shortner/infra"
 	"github.com/AdventurerAmer/shortner/internal/brokers"
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
-	"github.com/AdventurerAmer/shortner/internal/core/ports"
 	"github.com/AdventurerAmer/shortner/internal/core/services/auth"
+	"github.com/AdventurerAmer/shortner/internal/middlewares"
 	"github.com/AdventurerAmer/shortner/internal/repos/tokensrepo"
 	"github.com/AdventurerAmer/shortner/internal/repos/usersrepo"
 	"github.com/AdventurerAmer/shortner/internal/tokens"
@@ -133,7 +131,7 @@ func Run() int {
 		return nil
 	}
 
-	authMiddleware := newAuthMiddleware(authService)
+	authMiddleware := middlewares.NewAuth(authService)
 
 	handlers := newHandlers(authService)
 
@@ -162,35 +160,4 @@ func Run() int {
 	}
 
 	return 0
-}
-
-type userIdContextKey struct{}
-
-func userIdFromContext(ctx context.Context) string {
-	userId, _ := ctx.Value(userIdContextKey{}).(string)
-	return userId
-}
-
-func newAuthMiddleware(auth ports.AuthService) web.Middleware {
-	return func(next http.HandlerFunc) http.HandlerFunc {
-		return func(w http.ResponseWriter, r *http.Request) {
-			prefix := "Bearer "
-			authHeader := r.Header.Get("Authorization")
-			if authHeader == "" || !strings.HasPrefix(authHeader, prefix) {
-				web.WriteJSON(map[string]any{"message": "invalid authorization header"}, w)
-				return
-			}
-			tokenStr := strings.TrimPrefix(authHeader, prefix)
-
-			resp, err := auth.VerifyToken(r.Context(), ports.VerifyTokenRequest{Token: tokenStr})
-			if err != nil {
-				web.WriteJSON(map[string]any{"message": "invalid or expried token"}, w)
-				return
-			}
-
-			userId := resp.UserId
-			dctx := context.WithValue(r.Context(), userIdContextKey{}, userId)
-			next(w, r.WithContext(dctx))
-		}
-	}
 }

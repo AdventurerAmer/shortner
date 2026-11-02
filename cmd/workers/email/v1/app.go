@@ -31,7 +31,7 @@ func Run(templates *template.Template) int {
 		return 1
 	}
 
-	workerCfg := &cfg.Workers.Clicks
+	workerCfg := &cfg.Workers.Email
 	logger := cfg.NewLogger().With(slog.String("worker", workerCfg.Name))
 
 	inf, err := infra.New()
@@ -52,6 +52,8 @@ func Run(templates *template.Template) int {
 	}
 	defer inf.Shutdown(context.Background())
 
+	usersRepo := usersrepo.NewPostgres(postgresCtx.Database)
+
 	userCreatedReader := infra.NewKafkaReader(cfg.Infra.Kafka, workerCfg.Name, domain.UserCreatedTopic)
 	defer func() {
 		if err := userCreatedReader.Close(); err != nil {
@@ -59,11 +61,28 @@ func Run(templates *template.Template) int {
 		}
 	}()
 
-	consumer := brokers.NewKafkaConsumer(userCreatedReader)
+	userCreatedConsumer := brokers.NewKafkaConsumer(userCreatedReader)
 
-	app := worker.New(&cfg.Workers.Email, cfg, consumer, logger)
+	userVerificationReader := infra.NewKafkaReader(cfg.Infra.Kafka, workerCfg.Name, domain.UserVerificationTopic)
+	defer func() {
+		if err := userVerificationReader.Close(); err != nil {
+			logger.Error("'reader.Close' failed", "error", err)
+		}
+	}()
 
-	usersRepo := usersrepo.NewPostgres(postgresCtx.Database)
+	userVerificationConsumer := brokers.NewKafkaConsumer(userVerificationReader)
+
+	userPasswordResetReader := infra.NewKafkaReader(cfg.Infra.Kafka, workerCfg.Name, domain.UserPasswordResetTopic)
+	defer func() {
+		if err := userVerificationReader.Close(); err != nil {
+			logger.Error("'reader.Close' failed", "error", err)
+		}
+	}()
+
+	userPasswordResetConsumer := brokers.NewKafkaConsumer(userPasswordResetReader)
+
+	app := worker.New(&cfg.Workers.Email, cfg, logger)
+
 	h := &handler{
 		cfg:       cfg,
 		usersRepo: usersRepo,
@@ -137,10 +156,10 @@ func Run(templates *template.Template) int {
 		return nil
 	}
 
-	handlers := map[domain.Topic]ports.ConsumerHandlerFunc{
-		domain.UserCreatedTopic:        onUserCreated,
-		domain.UserVerificationTopic:   onVerificationCreated,
-		domain.UserPasswordResetTopcic: onPasswordReset,
+	handlers := map[ports.Consumer]ports.ConsumerHandlerFunc{
+		userCreatedConsumer:       onUserCreated,
+		userVerificationConsumer:  onVerificationCreated,
+		userPasswordResetConsumer: onPasswordReset,
 	}
 	if err := app.Run(handlers); err != nil {
 		logger.Error("'app.Run' failed", "error", err)

@@ -55,7 +55,7 @@ func Run() int {
 	}()
 
 	consumer := brokers.NewKafkaConsumer(reader)
-	app := worker.New(&cfg.Workers.Clicks, cfg, consumer, logger)
+	app := worker.New(&cfg.Workers.Clicks, cfg, logger)
 
 	onClicks := func(ctx context.Context, msg ports.ConsumerMessage) error {
 		dctx, span := telemetry.NewSpan(ctx, "Clicks Worker: Handle",
@@ -81,8 +81,8 @@ func Run() int {
 
 		return nil
 	}
-	handlers := map[domain.Topic]ports.ConsumerHandlerFunc{
-		domain.ClicksTopic: onClicks,
+	handlers := map[ports.Consumer]ports.ConsumerHandlerFunc{
+		consumer: onClicks,
 	}
 	if err := app.Run(handlers); err != nil {
 		logger.Error("'app.Run' failed", "error", err)

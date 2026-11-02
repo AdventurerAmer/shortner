@@ -71,19 +71,6 @@
             }
         },
         {
-            "label": "Run Clicks",
-            "type": "shell",
-            "command": "make clicks",
-            "dependsOn": [
-                "Run ClickHouse Migrations"
-            ],
-            "group": "none",
-            "presentation": {
-                "reveal": "always",
-                "panel": "new"
-            }
-        },
-        {
             "label": "Run Users",
             "type": "shell",
             "command": "make users",
@@ -110,6 +97,32 @@
             }
         },
         {
+            "label": "Run Clicks",
+            "type": "shell",
+            "command": "make clicks",
+            "dependsOn": [
+                "Run ClickHouse Migrations"
+            ],
+            "group": "none",
+            "presentation": {
+                "reveal": "always",
+                "panel": "new"
+            }
+        },
+        {
+            "label": "Run Email",
+            "type": "shell",
+            "command": "make email",
+            "dependsOn": [
+                "Run Postgres Migrations"
+            ],
+            "group": "none",
+            "presentation": {
+                "reveal": "always",
+                "panel": "new"
+            }
+        },
+        {
             "label": "Run Shortner Stack",
             "presentation": {
                 "echo": true,
@@ -126,9 +139,10 @@
                 "Run Shortening",
                 "Run Redirecting",
                 "Run Analytics",
-                "Run Clicks",
                 "Run Users",
-                "Run Auth"
+                "Run Auth",
+                "Run Clicks",
+                "Run Email"
             ],
             "group": {
                 "kind": "build",

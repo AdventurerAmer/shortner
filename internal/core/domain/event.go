@@ -7,11 +7,11 @@ import (
 type Topic string
 
 const (
-	ClicksTopic             Topic = "clicks"
-	UserCreatedTopic        Topic = "users.created"
-	UserVerificationTopic   Topic = "users.verification"
-	UserPasswordResetTopcic Topic = "users.passwordReset"
-	UserPendingDeleteTopcic Topic = "users.pendingDelete"
+	ClicksTopic            Topic = "clicks"
+	UserCreatedTopic       Topic = "users.created"
+	UserVerificationTopic  Topic = "users.verification"
+	UserPasswordResetTopic Topic = "users.passwordReset"
+	UserPendingDeleteTopic Topic = "users.pendingDelete"
 )
 
 type ClickEvent struct {
