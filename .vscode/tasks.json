@@ -84,6 +84,32 @@
             }
         },
         {
+            "label": "Run Users",
+            "type": "shell",
+            "command": "make users",
+            "dependsOn": [
+                "Run Postgres Migrations"
+            ],
+            "group": "none",
+            "presentation": {
+                "reveal": "always",
+                "panel": "new"
+            }
+        },
+        {
+            "label": "Run Auth",
+            "type": "shell",
+            "command": "make auth",
+            "dependsOn": [
+                "Run Postgres Migrations"
+            ],
+            "group": "none",
+            "presentation": {
+                "reveal": "always",
+                "panel": "new"
+            }
+        },
+        {
             "label": "Run Shortner Stack",
             "presentation": {
                 "echo": true,
@@ -101,6 +127,8 @@
                 "Run Redirecting",
                 "Run Analytics",
                 "Run Clicks",
+                "Run Users",
+                "Run Auth"
             ],
             "group": {
                 "kind": "build",

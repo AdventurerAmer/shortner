@@ -10,6 +10,15 @@ PHONY: analytics
 analytics:
 	@go run ./cmd/services/analytics -env-file=.env.local
 
+PHONY: users
+users:
+	@go run ./cmd/services/users -env-file=.env.local
+
+
+PHONY: auth
+auth:
+	@go run ./cmd/services/auth -env-file=.env.local
+
 PHONY: clicks
 clicks:
 	@go run ./cmd/workers/clicks -env-file=.env.local

@@ -78,12 +78,12 @@ func (srv *service) Register(ctx context.Context, req ports.RegisterRequest) (po
 			VerificationToken:          plain,
 			VerificationTokenExpiresAt: token.ExpiresAt,
 		}
-		data, err := json.Marshal(event)
+		eventData, err := json.Marshal(event)
 		if err != nil {
 			return fmt.Errorf("'json.Marshal' failed: %w", err)
 		}
-		if err := srv.UserCreatedProducer.Send(tctx, eventId, data); err != nil {
-			return fmt.Errorf("'EventPublisher.Publish' failed: %w", err)
+		if err := srv.UserCreatedProducer.Send(tctx, eventId, eventData); err != nil {
+			return fmt.Errorf("'UserCreatedProducer.Send' failed: %w", err)
 		}
 
 		return nil

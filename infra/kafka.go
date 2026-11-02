@@ -32,8 +32,10 @@ func NewKafkaWriter(cfg config.Kafka, topic domain.Topic) *kafka.Writer {
 		RequiredAcks: 1,
 		Async:        false,
 		Dialer:       dialer,
+		MaxAttempts:  3,
 	}
 	writer := kafka.NewWriter(writerCfg)
+	writer.AllowAutoTopicCreation = true
 	return writer
 }
 

@@ -64,7 +64,7 @@ func Run() int {
 
 	userVerificationWriter := infra.NewKafkaWriter(cfg.Infra.Kafka, domain.UserVerificationTopic)
 	defer func() {
-		err := userCreatedWriter.Close()
+		err := userVerificationWriter.Close()
 		if err != nil {
 			logger.Error("failed to close kafka writer", "error", err)
 		}
@@ -72,7 +72,7 @@ func Run() int {
 
 	userPasswordResetWriter := infra.NewKafkaWriter(cfg.Infra.Kafka, domain.UserVerificationTopic)
 	defer func() {
-		err := userCreatedWriter.Close()
+		err := userPasswordResetWriter.Close()
 		if err != nil {
 			logger.Error("failed to close kafka writer", "error", err)
 		}

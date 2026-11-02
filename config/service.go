@@ -56,15 +56,15 @@ func setServiceDefaults(cfg *Service) {
 	}
 
 	if cfg.ReadHeaderTimeout == 0 {
-		cfg.ReadHeaderTimeout = time.Second
+		cfg.ReadHeaderTimeout = 2 * time.Second
 	}
 
 	if cfg.ReadTimeout == 0 {
-		cfg.ReadTimeout = time.Second
+		cfg.ReadTimeout = 2 * time.Second
 	}
 
 	if cfg.WriteTimeout == 0 {
-		cfg.WriteTimeout = time.Second
+		cfg.WriteTimeout = 2 * time.Second
 	}
 
 	if cfg.IdleTimeout == 0 {
@@ -72,7 +72,7 @@ func setServiceDefaults(cfg *Service) {
 	}
 
 	if cfg.DefaultTimeout == 0 {
-		cfg.DefaultTimeout = time.Second
+		cfg.DefaultTimeout = 2 * time.Second
 	}
 
 	if cfg.HealthCheckTimeout == 0 {
