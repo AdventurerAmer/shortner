@@ -150,11 +150,14 @@ func setDefaults(cfg *Config) {
 		cfg.Observability.HealthChecks.Timeout = 5 * time.Second
 	}
 
+	setServiceDefaults(&cfg.Services.Auth)
+	setServiceDefaults(&cfg.Services.Users)
 	setServiceDefaults(&cfg.Services.Shortening)
 	setServiceDefaults(&cfg.Services.Redirecting)
 	setServiceDefaults(&cfg.Services.Analytics)
 
 	setWorkerDefaults(&cfg.Workers.Clicks)
+	setWorkerDefaults(&cfg.Workers.Email)
 }
 
 func snakeCaseToCamelCase(s string) string {

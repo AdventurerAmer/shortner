@@ -42,20 +42,14 @@ func (app *App) Run(ctx context.Context, glob string) error {
 	}
 	for _, file := range files {
 		app.logger.Info("Reading Contents", "file", file)
-		content, err := os.ReadFile(file)
+		contents, err := os.ReadFile(file)
 		if err != nil {
 			return fmt.Errorf("'os.ReadFile' failed %s: %w", file, err)
 		}
-		queries := strings.Split(string(content), ";")
-		for _, query := range queries {
-			q := strings.TrimSpace(query)
-			if q == "" || strings.HasPrefix(query, "--") || strings.HasPrefix(query, "//") {
-				continue
-			}
-			app.logger.Info("Running Statement", "query", q)
-			if err := app.runQuery(ctx, q); err != nil {
-				return fmt.Errorf("'runQuery' failed: %w", err)
-			}
+		query := strings.TrimSpace(string(contents))
+		app.logger.Info("Running Statement", "query", query)
+		if err := app.runQuery(ctx, query); err != nil {
+			return fmt.Errorf("'runQuery' failed: %w", err)
 		}
 	}
 	return nil

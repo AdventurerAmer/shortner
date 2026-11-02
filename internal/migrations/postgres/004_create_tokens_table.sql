@@ -1,5 +1,3 @@
-CREATE TYPE token_type AS ENUM ('verification', 'passwordReset');
-
 CREATE TABLE IF NOT EXISTS tokens (
     id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     type 		  token_type NOT NULL,

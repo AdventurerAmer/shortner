@@ -30,6 +30,12 @@ workers:
   
   email:
     name: email
-  
+
+tokens:
+  userVerification:
+    expiresAfter: 10m
+  userPasswordReset:
+    expiresAfter: 10m
+
 constants:
   analyticClicksCacheTTL: 5s
