@@ -2,6 +2,7 @@ package ports
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/AdventurerAmer/shortner/errs"
@@ -15,7 +16,7 @@ type Cache interface {
 type cacheStub struct{}
 
 func (c *cacheStub) Get(ctx context.Context, key string, v any) error {
-	return errs.NewNotFound(nil, "key not found")
+	return fmt.Errorf("key %w", errs.NotFound)
 }
 
 func (c *cacheStub) Put(ctx context.Context, key string, v any, TTL time.Duration) error {

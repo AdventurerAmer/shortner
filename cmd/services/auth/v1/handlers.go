@@ -2,6 +2,7 @@ package v1
 
 import (
 	"fmt"
+	"net/http"
 
 	"github.com/AdventurerAmer/shortner/apps/web"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
@@ -18,118 +19,118 @@ func newHandlers(service ports.AuthService) *handlers {
 	}
 }
 
-func (h *handlers) register(c *web.Context) (any, error) {
-	dctx, span := telemetry.NewSpan(c.Ctx(), "handler: register")
+func (h *handlers) register(w http.ResponseWriter, r *http.Request) error {
+	dctx, span := telemetry.NewSpan(r.Context(), "handler: register")
 	defer span.End()
 
 	var req ports.RegisterRequest
-	if err := c.BindJSON(&req); err != nil {
-		return nil, err
+	if err := web.BindJSON(r, &req); err != nil {
+		return err
 	}
 
 	resp, _, err := h.service.Register(dctx, req)
 	if err != nil {
-		return nil, fmt.Errorf("'service.Register' failed: %w", err)
+		return fmt.Errorf("'service.Register' failed: %w", err)
 	}
 
-	return resp, nil
+	return web.WriteJSON(resp, http.StatusOK, w)
 }
 
-func (h *handlers) login(c *web.Context) (any, error) {
-	dctx, span := telemetry.NewSpan(c.Ctx(), "handler: login")
+func (h *handlers) login(w http.ResponseWriter, r *http.Request) error {
+	dctx, span := telemetry.NewSpan(r.Context(), "handler: login")
 	defer span.End()
 
 	var req ports.LoginRequest
-	if err := c.BindJSON(&req); err != nil {
-		return nil, err
+	if err := web.BindJSON(r, &req); err != nil {
+		return err
 	}
 
 	resp, err := h.service.Login(dctx, req)
 	if err != nil {
-		return nil, fmt.Errorf("'service.Login' failed: %w", err)
+		return fmt.Errorf("'service.Login' failed: %w", err)
 	}
 
-	return resp, nil
+	return web.WriteJSON(resp, http.StatusOK, w)
 }
 
-func (h *handlers) sendVerification(c *web.Context) (any, error) {
-	dctx, span := telemetry.NewSpan(c.Ctx(), "handler: sendVerification")
+func (h *handlers) sendVerification(w http.ResponseWriter, r *http.Request) error {
+	dctx, span := telemetry.NewSpan(r.Context(), "handler: sendVerification")
 	defer span.End()
 
 	var req ports.SendVerificationRequest
-	if err := c.BindJSON(&req); err != nil {
-		return nil, err
+	if err := web.BindJSON(r, &req); err != nil {
+		return err
 	}
 
 	resp, err := h.service.SendVerification(dctx, req)
 	if err != nil {
-		return nil, fmt.Errorf("'service.SendVerification' failed: %w", err)
+		return fmt.Errorf("'service.SendVerification' failed: %w", err)
 	}
 
-	return resp, nil
+	return web.WriteJSON(resp, http.StatusOK, w)
 }
 
-func (h *handlers) verify(c *web.Context) (any, error) {
-	dctx, span := telemetry.NewSpan(c.Ctx(), "handler: verify")
+func (h *handlers) verify(w http.ResponseWriter, r *http.Request) error {
+	dctx, span := telemetry.NewSpan(r.Context(), "handler: verify")
 	defer span.End()
 
-	token := c.Request.URL.Query().Get("token")
+	token := r.URL.Query().Get("token")
 	req := ports.VerifyUserRequest{Token: token}
 	resp, err := h.service.VerifyUser(dctx, req)
 	if err != nil {
-		return nil, fmt.Errorf("'service.VerifyUser' failed: %w", err)
+		return fmt.Errorf("'service.VerifyUser' failed: %w", err)
 	}
 
-	return resp, nil
+	return web.WriteJSON(resp, http.StatusOK, w)
 }
 
-func (h *handlers) changePassword(c *web.Context) (any, error) {
-	dctx, span := telemetry.NewSpan(c.Ctx(), "handler: changePassword")
+func (h *handlers) changePassword(w http.ResponseWriter, r *http.Request) error {
+	dctx, span := telemetry.NewSpan(r.Context(), "handler: changePassword")
 	defer span.End()
 
 	var req ports.ChangePasswordRequest
-	if err := c.BindJSON(&req); err != nil {
-		return nil, err
+	if err := web.BindJSON(r, &req); err != nil {
+		return err
 	}
 
 	resp, err := h.service.ChangePassword(dctx, req)
 	if err != nil {
-		return nil, fmt.Errorf("'service.ChangePassword' failed: %w", err)
+		return fmt.Errorf("'service.ChangePassword' failed: %w", err)
 	}
 
-	return resp, nil
+	return web.WriteJSON(resp, http.StatusOK, w)
 }
 
-func (h *handlers) forgotPassword(c *web.Context) (any, error) {
-	dctx, span := telemetry.NewSpan(c.Ctx(), "handler: forgotPassword")
+func (h *handlers) forgotPassword(w http.ResponseWriter, r *http.Request) error {
+	dctx, span := telemetry.NewSpan(r.Context(), "handler: forgotPassword")
 	defer span.End()
 
 	var req ports.ForgotPasswordRequest
-	if err := c.BindJSON(&req); err != nil {
-		return nil, err
+	if err := web.BindJSON(r, &req); err != nil {
+		return err
 	}
 
 	resp, err := h.service.ForgotPassword(dctx, req)
 	if err != nil {
-		return nil, fmt.Errorf("'service.ForgotPassword' failed: %w", err)
+		return fmt.Errorf("'service.ForgotPassword' failed: %w", err)
 	}
 
-	return resp, nil
+	return web.WriteJSON(resp, http.StatusOK, w)
 }
 
-func (h *handlers) resetPassword(c *web.Context) (any, error) {
-	dctx, span := telemetry.NewSpan(c.Ctx(), "handler: resetPassword")
+func (h *handlers) resetPassword(w http.ResponseWriter, r *http.Request) error {
+	dctx, span := telemetry.NewSpan(r.Context(), "handler: resetPassword")
 	defer span.End()
 
 	var req ports.ResetPasswordRequest
-	if err := c.BindJSON(&req); err != nil {
-		return nil, err
+	if err := web.BindJSON(r, &req); err != nil {
+		return err
 	}
 
 	resp, err := h.service.ResetPassword(dctx, req)
 	if err != nil {
-		return nil, fmt.Errorf("'service.ResetPassword' failed: %w", err)
+		return fmt.Errorf("'service.ResetPassword' failed: %w", err)
 	}
 
-	return resp, nil
+	return web.WriteJSON(resp, http.StatusOK, w)
 }

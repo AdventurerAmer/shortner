@@ -2,6 +2,7 @@ package analyticsrepo
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -69,7 +70,7 @@ func TestClickhouseAnalyticRepo(t *testing.T) {
 
 		got, err := repo.Get(ctx, expected.Alias)
 		if err != nil {
-			if errs.IsNotFound(err) {
+			if errors.Is(err, errs.NotFound) {
 				t.Fatalf("expected no error, got %+v", err)
 			}
 			t.Skipf("failed to get analytic clicks: %+v", err)
@@ -102,7 +103,7 @@ func TestClickhouseAnalyticRepo(t *testing.T) {
 
 		got, err := repo.Get(ctx, expected.Alias)
 		if err != nil {
-			if errs.IsNotFound(err) {
+			if errors.Is(err, errs.NotFound) {
 				t.Fatalf("expected no error, got %+v", err)
 			}
 			t.Skipf("'repo.Get' failed: %+v", err)

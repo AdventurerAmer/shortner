@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net/http"
 
 	"github.com/AdventurerAmer/shortner/apps/web"
 	"github.com/AdventurerAmer/shortner/config"
@@ -66,16 +67,17 @@ func Run() int {
 		return nil
 	}
 
-	handlers := NewHandlers(service)
+	h := NewHandlers(service)
 
-	mux := web.NewMux(logger)
-	mux.Use(web.Trace)
-	mux.Use(web.Logging)
-	mux.Use(web.Measure)
-	mux.Use(web.Recover(cfg.Env))
-	mux.Use(web.Timeout(serviceCfg.DefaultTimeout))
+	mux := http.NewServeMux()
 
-	mux.Post("/v1/shorten", nil, handlers.shorten)
+	mux.Handle("POST /v1/shorten", web.Chain(
+		web.Handler(h.shorten),
+		web.Trace(),
+		web.Logging(),
+		web.Measure(),
+		web.Recover(cfg.Env),
+		web.Timeout(serviceCfg.DefaultTimeout)))
 
 	app := web.New(serviceCfg, cfg, logger)
 	if err := app.Run(mux, readiness); err != nil {

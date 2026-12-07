@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net/http"
 
 	"github.com/AdventurerAmer/shortner/apps/web"
 	"github.com/AdventurerAmer/shortner/async/goorch"
@@ -142,17 +143,26 @@ func Run() int {
 
 	handlers := newHandlers(usersService)
 
-	mux := web.NewMux(logger)
+	mux := http.NewServeMux()
 
-	mux.Use(web.Trace)
-	mux.Use(web.Measure)
-	mux.Use(web.Logging)
-	mux.Use(web.Recover(cfg.Env))
-	mux.Use(web.Timeout(serviceCfg.DefaultTimeout))
-	mux.Use(authMiddleware)
-
-	mux.Get("/api/v1/users/me", nil, handlers.get)
-	mux.Put("/api/v1/users/me", nil, handlers.update)
+	mux.Handle("GET /api/v1/users/me", web.Chain(
+		web.Handler(handlers.get),
+		web.Trace(),
+		web.Measure(),
+		web.Logging(),
+		web.Recover(cfg.Env),
+		web.Timeout(serviceCfg.DefaultTimeout),
+		authMiddleware,
+	))
+	mux.Handle("PUT /api/v1/users/me", web.Chain(
+		web.Handler(handlers.update),
+		web.Trace(),
+		web.Measure(),
+		web.Logging(),
+		web.Recover(cfg.Env),
+		web.Timeout(serviceCfg.DefaultTimeout),
+		authMiddleware,
+	))
 
 	app := web.New(serviceCfg, cfg, logger)
 	if err := app.Run(mux, readiness); err != nil {

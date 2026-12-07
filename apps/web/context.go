@@ -1,14 +1,11 @@
 package web
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
-
-	"github.com/AdventurerAmer/shortner/errs"
 )
 
 type Context struct {
@@ -16,14 +13,13 @@ type Context struct {
 	ResponseWriter http.ResponseWriter
 }
 
-func (c *Context) BindJSON(v any) error {
-	contentType := c.Request.Header.Get("Content-Type")
+func BindJSON(r *http.Request, v any) error {
+	contentType := r.Header.Get("Content-Type")
 	if contentType != "application/json" {
-		msg := fmt.Sprintf("unsupported media type: %q expected 'application/json'", contentType)
-		return errs.New(errs.CodeUnsupportedFormat, msg)
+		return newUnsupportedContentType(contentType)
 	}
 
-	dec := json.NewDecoder(c.Request.Body)
+	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(v); err != nil {
 		var (
@@ -31,41 +27,31 @@ func (c *Context) BindJSON(v any) error {
 			unmarshalTypeErr *json.UnmarshalTypeError
 			maxBytesErr      *http.MaxBytesError
 		)
-
 		switch {
 		case errors.Is(err, io.ErrUnexpectedEOF):
-			return errs.New(errs.CodeValidation, "body contains malformed JSON")
+			return newBadRequest("body contains malformed JSON")
 		case errors.Is(err, io.EOF):
-			return errs.New(errs.CodeValidation, "body is empty")
+			return newBadRequest("body is empty")
 		case errors.As(err, &synatxErr):
 			msg := fmt.Sprintf("body contains malformed JSON at character %d", synatxErr.Offset)
-			return errs.New(errs.CodeValidation, msg)
+			return newBadRequest(msg)
 		case errors.As(err, &maxBytesErr):
-			return errs.New(errs.CodeValidation, "body is too large")
+			return newBadRequest("body is too large")
 		case errors.As(err, &unmarshalTypeErr):
 			if unmarshalTypeErr.Field != "" {
 				msg := fmt.Sprintf("body contains incorrect JSON type for field %q", unmarshalTypeErr.Field)
-				return errs.New(errs.CodeValidation, msg)
+				return newBadRequest(msg)
 			} else {
 				msg := fmt.Sprintf("body contains malformed JSON at character %d", unmarshalTypeErr.Offset)
-				return errs.New(errs.CodeValidation, msg)
+				return newBadRequest(msg)
 			}
 		}
-
-		return fmt.Errorf("'dec.Decode' failed: %w", err)
+		return fmt.Errorf("decode json: %w", err)
 	}
 
 	if dec.More() {
-		errs.New(errs.CodeValidation, "request body must contain only one JSON object")
+		return newBadRequest("request body must contain only one JSON object")
 	}
 
 	return nil
-}
-
-func (c *Context) Ctx() context.Context {
-	return c.Request.Context()
-}
-
-func (c *Context) SetStatus(status int) {
-	c.ResponseWriter.WriteHeader(status)
 }

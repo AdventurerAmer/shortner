@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -110,7 +111,7 @@ func (srv *service) Login(ctx context.Context, req ports.LoginRequest) (ports.Lo
 	email := strings.ToLower(req.Email)
 	user, err := srv.UsersRepo.GetByEmail(ctx, email)
 	if err != nil {
-		if errs.IsNotFound(err) {
+		if errors.Is(err, errs.NotFound) {
 			return ports.LoginResponse{}, fmt.Errorf("invalid credentials")
 		}
 		return ports.LoginResponse{}, fmt.Errorf("'UsersRepo.GetByEmail' failed: %w", err)
@@ -164,7 +165,7 @@ func (srv *service) VerifyToken(ctx context.Context, req ports.VerifyTokenReques
 
 	claims, ok := token.Claims.(*jwtClaims)
 	if !ok || !token.Valid {
-		return ports.VerifyTokenResponse{}, errs.NewFailedPrecondition("invalid or expired token")
+		return ports.VerifyTokenResponse{}, fmt.Errorf("%w: invalid or expired token", errs.FailedPrecondition)
 	}
 	resp := ports.VerifyTokenResponse{
 		UserId: claims.Subject,
@@ -183,7 +184,7 @@ func (srv *service) VerifyUser(ctx context.Context, req ports.VerifyUserRequest)
 	}
 
 	if !ok {
-		return ports.VerifyResponse{}, errs.NewFailedPrecondition("invalid or expired token")
+		return ports.VerifyResponse{}, fmt.Errorf("%w: invalid or expired token", errs.FailedPrecondition)
 	}
 
 	txn := func(tctx context.Context) error {
@@ -225,7 +226,7 @@ func (srv *service) SendVerification(ctx context.Context, req ports.SendVerifica
 	}
 
 	if user.IsVerified {
-		return ports.SendVerificationResponse{}, errs.NewFailedPrecondition("user is already verified")
+		return ports.SendVerificationResponse{}, fmt.Errorf("%w: user is already verified", errs.FailedPrecondition)
 	}
 
 	ok, err := srv.VerificationTokenManager.IsLastTokenStillValid(ctx, user.Id)
@@ -234,7 +235,7 @@ func (srv *service) SendVerification(ctx context.Context, req ports.SendVerifica
 	}
 
 	if ok {
-		return ports.SendVerificationResponse{}, errs.NewFailedPrecondition("email was already sent")
+		return ports.SendVerificationResponse{}, fmt.Errorf("%w: email was already sent", errs.FailedPrecondition)
 	}
 
 	txn := func(tctx context.Context) error {
@@ -283,7 +284,7 @@ func (srv *service) ForgotPassword(ctx context.Context, req ports.ForgotPassword
 	}
 
 	if ok {
-		return ports.ForgotPasswordResponse{}, errs.NewFailedPrecondition("email was already sent")
+		return ports.ForgotPasswordResponse{}, fmt.Errorf("%w: email was already sent", errs.FailedPrecondition)
 	}
 
 	txn := func(tctx context.Context) error {
@@ -327,7 +328,7 @@ func (srv *service) ResetPassword(ctx context.Context, req ports.ResetPasswordRe
 	}
 
 	if !ok {
-		return ports.ResetPasswordResponse{}, errs.NewFailedPrecondition("invalid or expired token")
+		return ports.ResetPasswordResponse{}, fmt.Errorf("%w: invalid or expired token", errs.FailedPrecondition)
 	}
 
 	passwordHash, err := srv.PasswordManager.Hash(req.Password)
@@ -379,7 +380,7 @@ func (srv *service) ChangePassword(ctx context.Context, req ports.ChangePassword
 		return ports.ChangePasswordResponse{}, fmt.Errorf("'PasswordManager.Verify' failed: %w", err)
 	}
 	if !ok {
-		return ports.ChangePasswordResponse{}, errs.NewFailedPrecondition("current password isn't correct")
+		return ports.ChangePasswordResponse{}, fmt.Errorf("%w: current password isn't correct", errs.FailedPrecondition)
 	}
 
 	hash, err := srv.PasswordManager.Hash(req.NewPassword)

@@ -3,11 +3,9 @@ package infra
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
 
 	"github.com/AdventurerAmer/shortner/config"
-	"github.com/AdventurerAmer/shortner/errs"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
@@ -39,18 +37,12 @@ type Postgres struct {
 }
 
 func (p *Postgres) Disconnect(ctx context.Context) error {
-	if err := p.Database.Close(); err != nil {
-		return fmt.Errorf("'Database.Close' failed: %w", err)
-	}
-	return nil
+	return p.Database.Close()
 }
 
 func (p *Postgres) Execute(ctx context.Context, query string) error {
 	if _, err := p.Database.ExecContext(ctx, query); err != nil {
-		if errors.Is(err, context.DeadlineExceeded) {
-			return errs.NewTimeout(err)
-		}
-		return fmt.Errorf("'Database.ExecContext' failed: %w", err)
+		return fmt.Errorf("exec: %w", err)
 	}
 	return nil
 }

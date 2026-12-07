@@ -28,7 +28,7 @@ func (r *redisCache) Get(ctx context.Context, key string, v any) error {
 
 	data, err := r.client.Get(dctx, key).Result()
 	if err == redis.Nil {
-		return errs.NewNotFound(nil, "key not found")
+		return fmt.Errorf("key %w", errs.NotFound)
 	} else if err != nil {
 		span.RecordError(err)
 		return fmt.Errorf("'client.Get' failed: %w", err)

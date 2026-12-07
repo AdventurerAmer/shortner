@@ -43,26 +43,13 @@ func (repo *clickHouseRepo) Get(ctx context.Context, alias string) (*domain.Anal
 	row := repo.conn.QueryRow(dctx, stmt, alias)
 	if err := row.Scan(&analytic.Clicks); err != nil {
 		span.RecordError(err)
-
 		if errors.Is(err, sql.ErrNoRows) {
-			return nil, errs.NewNotFound(err, "analytic clicks not found")
+			return nil, fmt.Errorf("analytic %w", errs.NotFound)
 		}
-
-		if errors.Is(err, context.DeadlineExceeded) {
-			return nil, errs.NewTimeout(err)
-		}
-
-		if exception, ok := err.(*clickhouse.Exception); ok {
-			switch exception.Code {
-			case 159:
-				return nil, errs.NewTimeout(err)
-			}
-		}
-
 		return nil, fmt.Errorf("'row.Scan' failed: %w", err)
 	}
 
-	if errs.IsNotFound(cacheErr) {
+	if errors.Is(cacheErr, errs.NotFound) {
 		if err := repo.cache.Put(ctx, alias, analytic, repo.ttl); err != nil {
 			logger := logging.Get(ctx)
 			logger.Error("failed to set cache entry", "key", alias, "error", err)
@@ -78,16 +65,6 @@ func (repo *clickHouseRepo) Put(ctx context.Context, eventId, alias string, crea
 	stmt := fmt.Sprintf(`INSERT INTO %s.analytics VALUES (?, ?, ?)`, repo.database)
 	if err := repo.conn.Exec(dctx, stmt, eventId, alias, createdAt); err != nil {
 		span.RecordError(err)
-
-		if errors.Is(err, context.DeadlineExceeded) {
-			return errs.NewTimeout(err)
-		}
-		if exception, ok := err.(*clickhouse.Exception); ok {
-			switch exception.Code {
-			case 159:
-				return errs.NewTimeout(err)
-			}
-		}
 		return fmt.Errorf("'conn.Exec' failed: %w", err)
 	}
 	return nil
@@ -98,14 +75,13 @@ func (repo *clickHouseRepo) Delete(ctx context.Context, eventId string) error {
 	defer span.End()
 
 	stmt := fmt.Sprintf(
-		`DELETE FROM
-		%s.analytics
-		WHERE event_id = ?`, repo.database)
+		`DELETE FROM %s.analytics
+		 WHERE event_id = ?`, repo.database)
 	if err := repo.conn.Exec(dctx, stmt, eventId); err != nil {
 		span.RecordError(err)
 
 		if errors.Is(err, sql.ErrNoRows) {
-			return errs.NewNotFound(err, "analytic not found")
+			return fmt.Errorf("analytic %w", errs.NotFound)
 		}
 		return fmt.Errorf("'conn.Exec' failed: %w", err)
 	}

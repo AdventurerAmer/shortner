@@ -20,21 +20,20 @@ func NewHandlers(service ports.ShorteningService) *handlers {
 	}
 }
 
-func (h *handlers) shorten(c *web.Context) (any, error) {
-	dctx, span := telemetry.NewSpan(c.Ctx(), "handler: shorten")
+func (h *handlers) shorten(w http.ResponseWriter, r *http.Request) error {
+	dctx, span := telemetry.NewSpan(r.Context(), "handler: shorten")
 	defer span.End()
 
 	var req ports.ShortenURLRequest
-	if err := c.BindJSON(&req); err != nil {
-		return nil, fmt.Errorf("'c.BindJSON' failed: %w", err)
+	if err := web.BindJSON(r, &req); err != nil {
+		return fmt.Errorf("'c.BindJSON' failed: %w", err)
 	}
 
 	userId := uuid.NewString() // @Temprary: using uuid for now...
 	resp, err := h.service.Shorten(dctx, userId, req)
 	if err != nil {
-		return nil, fmt.Errorf("'service.Shorten' failed: %w", err)
+		return fmt.Errorf("'service.Shorten' failed: %w", err)
 	}
 
-	c.SetStatus(http.StatusCreated)
-	return resp, nil
+	return web.WriteJSON(resp, http.StatusCreated, w)
 }

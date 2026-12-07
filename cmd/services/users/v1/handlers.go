@@ -2,6 +2,7 @@ package v1
 
 import (
 	"fmt"
+	"net/http"
 
 	"github.com/AdventurerAmer/shortner/apps/web"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
@@ -19,42 +20,34 @@ func newHandlers(service ports.UsersService) *handlers {
 	}
 }
 
-func (h *handlers) get(c *web.Context) (any, error) {
-	dctx, span := telemetry.NewSpan(c.Ctx(), "handler: get")
+func (h *handlers) get(w http.ResponseWriter, r *http.Request) error {
+	dctx, span := telemetry.NewSpan(r.Context(), "handler: get")
 	defer span.End()
 
 	userId := middlewares.UserIdFromContext(dctx)
-	if userId == "" {
-		return nil, fmt.Errorf("user is not authenticated")
-	}
-
 	resp, err := h.service.Get(dctx, ports.GetUserRequest{Id: userId})
 	if err != nil {
-		return nil, fmt.Errorf("'service.Get' failed: %w", err)
+		return fmt.Errorf("'service.Get' failed: %w", err)
 	}
 
-	return resp, nil
+	return web.WriteJSON(resp, http.StatusOK, w)
 }
 
-func (h *handlers) update(c *web.Context) (any, error) {
-	dctx, span := telemetry.NewSpan(c.Ctx(), "handler: update")
+func (h *handlers) update(w http.ResponseWriter, r *http.Request) error {
+	dctx, span := telemetry.NewSpan(r.Context(), "handler: update")
 	defer span.End()
 
 	userId := middlewares.UserIdFromContext(dctx)
-	if userId == "" {
-		return nil, fmt.Errorf("user is not authenticated")
-	}
-
 	var req ports.UpdateUserRequest
-	if err := c.BindJSON(&req); err != nil {
-		return nil, err
+	if err := web.BindJSON(r, &req); err != nil {
+		return err
 	}
 
 	req.Id = userId
 	resp, err := h.service.Update(dctx, req)
 	if err != nil {
-		return nil, fmt.Errorf("'service.Update' failed: %w", err)
+		return fmt.Errorf("'service.Update' failed: %w", err)
 	}
 
-	return resp, nil
+	return web.WriteJSON(resp, http.StatusOK, w)
 }

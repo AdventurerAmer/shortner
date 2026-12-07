@@ -38,14 +38,11 @@ func (repo *cassandraRepo) Create(ctx context.Context, m *domain.URLMapping) err
 		span.RecordError(err)
 
 		var (
-			writeTimeout  gocql.RequestErrWriteTimeout
 			alreadyExists gocql.RequestErrAlreadyExists
 		)
 		switch {
-		case errors.As(err, &writeTimeout):
-			return errs.NewTimeout(err)
 		case errors.As(err, &alreadyExists):
-			return errs.NewAlreadyExists(err, "url mapping already exists")
+			return fmt.Errorf("url mapping %w", errs.AlreadyExists)
 		}
 		return fmt.Errorf("'ExecContext' failed: %w", err)
 	}
@@ -74,16 +71,13 @@ func (repo *cassandraRepo) Get(ctx context.Context, alias string) (*domain.URLMa
 	if err := query.ScanContext(dctx, &m.LongURL, &m.CreatedAt, &m.UserId); err != nil {
 		span.RecordError(err)
 
-		var timeout gocql.RequestErrReadTimeout
 		switch {
-		case errors.As(err, &timeout):
-			return nil, errs.NewTimeout(err)
 		case errors.Is(err, gocql.ErrNotFound):
-			return nil, errs.NewNotFound(err, "url mapping is not found")
+			return nil, fmt.Errorf("url mapping %w", errs.NotFound)
 		}
 		return nil, fmt.Errorf("'ScanContext' failed: %w", err)
 	}
-	if errs.IsNotFound(cacheErr) {
+	if errors.Is(cacheErr, errs.NotFound) {
 		// value of zero here indication a no TTL
 		if err := repo.cache.Put(dctx, alias, m, 0); err != nil {
 			logger := logging.Get(dctx)
@@ -110,15 +104,9 @@ func (repo *cassandraRepo) Delete(ctx context.Context, alias string) error {
 	if err := query.ExecContext(dctx); err != nil {
 		span.RecordError(err)
 
-		var (
-			readTimeout  gocql.RequestErrReadTimeout
-			writeTimeout gocql.RequestErrWriteTimeout
-		)
 		switch {
-		case errors.As(err, &readTimeout), errors.As(err, &writeTimeout):
-			return errs.NewTimeout(err)
 		case errors.Is(err, gocql.ErrNotFound):
-			return errs.NewNotFound(err, "url mapping is not found")
+			return fmt.Errorf("url mapping %w", errs.NotFound)
 		}
 		return fmt.Errorf("'query.ExecContext' failed: %w", err)
 	}

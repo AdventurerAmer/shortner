@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net/http"
 
 	"github.com/AdventurerAmer/shortner/apps/web"
 	"github.com/AdventurerAmer/shortner/async/goorch"
@@ -107,15 +108,13 @@ func Run() int {
 
 	handlers := newHandlers(service, eventProducer)
 
-	mux := web.NewMux(logger)
-
-	mux.Use(web.Trace)
-	mux.Use(web.Measure)
-	mux.Use(web.Logging)
-	mux.Use(web.Recover(cfg.Env))
-	mux.Use(web.Timeout(serviceCfg.DefaultTimeout))
-
-	mux.Get("/api/v1/redirect/{alias}", nil, handlers.redirect)
+	mux := http.NewServeMux()
+	mux.Handle("GET /api/v1/redirect/{alias}", web.Chain(
+		web.Handler(handlers.redirect),
+		web.Trace(),
+		web.Measure(),
+		web.Recover(cfg.Env),
+		web.Timeout(serviceCfg.DefaultTimeout)))
 
 	app := web.New(serviceCfg, cfg, logger)
 	if err := app.Run(mux, readiness); err != nil {

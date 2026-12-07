@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/AdventurerAmer/shortner/apps/web"
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
 	"github.com/AdventurerAmer/shortner/telemetry"
@@ -24,17 +23,17 @@ func newHandlers(service ports.RedirectingService, eventProducer *ports.EventPro
 	}
 }
 
-func (h *handlers) redirect(c *web.Context) (any, error) {
-	dctx, span := telemetry.NewSpan(c.Ctx(), "handler: redirect")
+func (h *handlers) redirect(w http.ResponseWriter, r *http.Request) error {
+	dctx, span := telemetry.NewSpan(r.Context(), "handler: redirect")
 	defer span.End()
 
 	req := ports.RedirectRequest{
-		Alias: c.Request.PathValue("alias"),
+		Alias: r.PathValue("alias"),
 	}
 
 	resp, err := h.service.Redirect(dctx, req)
 	if err != nil {
-		return nil, fmt.Errorf("'service.Redirect' failed: %w", err)
+		return fmt.Errorf("'service.Redirect' failed: %w", err)
 	}
 
 	event := domain.ClickEvent{
@@ -45,6 +44,6 @@ func (h *handlers) redirect(c *web.Context) (any, error) {
 	h.eventProducer.Fire(dctx, event)
 
 	// http.StatusFound represents a temporary (302) redirect
-	http.Redirect(c.ResponseWriter, c.Request, resp.LongURL, http.StatusFound)
-	return nil, nil
+	http.Redirect(w, r, resp.LongURL, http.StatusFound)
+	return nil
 }

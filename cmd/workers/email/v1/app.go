@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html/template"
 	"log/slog"
@@ -183,7 +184,7 @@ func (h *handler) verifyUser(ctx context.Context, userId, token string, expiresA
 		var err error
 		user, err = h.usersRepo.Get(ctx, userId)
 		if err != nil {
-			if errs.IsNotFound(err) {
+			if errors.Is(err, errs.NotFound) {
 				// we are sleeping here because we are still waiting on the database to commit the user
 				time.Sleep(500 * time.Millisecond)
 				continue

@@ -31,7 +31,7 @@ func New(serviceCfg *config.Service, cfg *config.Config, logger *logging.Logger)
 	return app
 }
 
-func (app *App) Run(mux *Mux, readiness health.ReadinessHandler) error {
+func (app *App) Run(mux *http.ServeMux, readiness health.ReadinessHandler) error {
 	logger := app.logger
 
 	telShutdown, err := telemetry.New(app.cfg, app.Name, app.Version)
@@ -50,17 +50,16 @@ func (app *App) Run(mux *Mux, readiness health.ReadinessHandler) error {
 		resp := health.LivenessCheck{
 			Status: health.LivenessStatusUp,
 		}
-		WriteJSON(resp, w)
+		WriteJSON(resp, http.StatusOK, w)
 	}
-	mux.serveMux.HandleFunc("/livez", livez)
+	mux.HandleFunc("GET /livez", livez)
 
 	readyz := func(w http.ResponseWriter, r *http.Request) {
 		if app.health.IsNotReady() {
 			resp := health.ReadinessCheck{
 				Status: health.ReadinessStatusNotReady,
 			}
-			w.WriteHeader(http.StatusServiceUnavailable)
-			WriteJSON(resp, w)
+			WriteJSON(resp, http.StatusServiceUnavailable, w)
 			return
 		}
 
@@ -77,9 +76,9 @@ func (app *App) Run(mux *Mux, readiness health.ReadinessHandler) error {
 			w.WriteHeader(http.StatusServiceUnavailable)
 		}
 
-		WriteJSON(resp, w)
+		WriteJSON(resp, http.StatusOK, w)
 	}
-	mux.serveMux.HandleFunc("/readyz", readyz)
+	mux.HandleFunc("GET /readyz", readyz)
 
 	srv := &http.Server{
 		Addr:              fmt.Sprintf(":%d", app.Port),

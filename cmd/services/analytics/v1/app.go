@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net/http"
 
 	"github.com/AdventurerAmer/shortner/apps/web"
 	"github.com/AdventurerAmer/shortner/config"
@@ -72,17 +73,15 @@ func Run() int {
 		return nil
 	}
 
-	mux := web.NewMux(logger)
+	mux := &http.ServeMux{}
 
-	mux.Use(web.Trace)
-	mux.Use(web.Measure)
-	mux.Use(web.Logging)
-	mux.Use(web.Recover(cfg.Env))
-	mux.Use(web.Timeout(serviceCfg.DefaultTimeout))
-
-	handlers := newHandlers(service)
-
-	mux.Get("/v1/analytics/{alias}", nil, handlers.get)
+	h := newHandlers(service)
+	mux.Handle("GET /v1/analytics/{alias}", web.Chain(web.Handler(h.getAnalytic),
+		web.Trace(),
+		web.Measure(),
+		web.Logging(),
+		web.Recover(cfg.Env),
+		web.Timeout(serviceCfg.DefaultTimeout)))
 
 	app := web.New(serviceCfg, cfg, logger)
 	if err := app.Run(mux, readiness); err != nil {

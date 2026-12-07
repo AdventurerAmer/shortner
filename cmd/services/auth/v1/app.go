@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net/http"
 
 	"github.com/AdventurerAmer/shortner/apps/web"
 	"github.com/AdventurerAmer/shortner/async/goorch"
@@ -131,27 +132,27 @@ func Run() int {
 		return nil
 	}
 
-	authMiddleware := middlewares.NewAuth(authService)
-
 	handlers := newHandlers(authService)
 
-	mux := web.NewMux(logger)
+	mux := http.NewServeMux()
 
-	mux.Use(web.Trace)
-	mux.Use(web.Measure)
-	mux.Use(web.Logging)
-	mux.Use(web.Recover(cfg.Env))
-	mux.Use(web.Timeout(serviceCfg.DefaultTimeout))
+	mux.Handle("POST /api/v1/auth/register", web.Handler(handlers.register))
+	mux.Handle("POST /api/v1/auth/login", web.Handler(handlers.login))
 
-	mux.Post("/api/v1/auth/register", nil, handlers.register)
-	mux.Post("/api/v1/auth/login", nil, handlers.login)
+	mux.Handle("POST /api/v1/auth/verify", web.Handler(handlers.sendVerification))
+	mux.Handle("GET /api/v1/auth/verify", web.Handler(handlers.verify))
 
-	mux.Post("/api/v1/auth/verify", nil, handlers.sendVerification)
-	mux.Get("/api/v1/auth/verify", nil, handlers.verify)
-
-	mux.Post("/api/v1/auth/change-password", []web.Middleware{authMiddleware}, handlers.changePassword)
-	mux.Post("/api/v1/auth/forgot-password", nil, handlers.forgotPassword)
-	mux.Get("/api/v1/auth/reset-password", nil, handlers.resetPassword)
+	mux.Handle("POST /api/v1/auth/change-password", web.Chain(
+		web.Handler(handlers.changePassword),
+		web.Trace(),
+		web.Measure(),
+		web.Logging(),
+		web.Recover(cfg.Env),
+		web.Timeout(serviceCfg.DefaultTimeout),
+		middlewares.NewAuth(authService),
+	))
+	mux.Handle("POST /api/v1/auth/forgot-password", web.Handler(handlers.forgotPassword))
+	mux.Handle("POST /api/v1/auth/reset-password", web.Handler(handlers.resetPassword))
 
 	app := web.New(serviceCfg, cfg, logger)
 	if err := app.Run(mux, readiness); err != nil {

@@ -2,6 +2,7 @@ package urlmappingsrepo
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -56,7 +57,7 @@ func TestCassandraURLMappingRepo(t *testing.T) {
 		}
 		got, err := repo.Get(ctx, expected.Alias)
 		if err != nil {
-			if errs.IsNotFound(err) {
+			if errors.Is(err, errs.NotFound) {
 				t.Fatalf("expected no error, got %+v", err)
 			} else {
 				t.Skipf("failed to get url mapping: %+v", err)
@@ -108,7 +109,7 @@ func TestCassandraURLMappingRepo(t *testing.T) {
 		}
 
 		_, err := repo.Get(ctx, expected.Alias)
-		if err == nil || !errs.IsNotFound(err) {
+		if err == nil || !errors.Is(err, errs.NotFound) {
 			t.Fatalf("expected a not found error, got %+v", err)
 		}
 	})

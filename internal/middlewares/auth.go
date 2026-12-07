@@ -17,25 +17,25 @@ func UserIdFromContext(ctx context.Context) string {
 }
 
 func NewAuth(auth ports.AuthService) web.Middleware {
-	return func(next http.HandlerFunc) http.HandlerFunc {
-		return func(w http.ResponseWriter, r *http.Request) {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			prefix := "Bearer "
 			authHeader := r.Header.Get("Authorization")
 			if authHeader == "" || !strings.HasPrefix(authHeader, prefix) {
-				web.WriteJSON(map[string]any{"message": "invalid authorization header"}, w)
+				web.WriteJSON(map[string]any{"message": "invalid authorization header"}, http.StatusUnauthorized, w)
 				return
 			}
 			tokenStr := strings.TrimPrefix(authHeader, prefix)
 
 			resp, err := auth.VerifyToken(r.Context(), ports.VerifyTokenRequest{Token: tokenStr})
 			if err != nil {
-				web.WriteJSON(map[string]any{"message": err.Error()}, w)
+				web.WriteJSON(map[string]any{"message": err.Error()}, http.StatusUnauthorized, w)
 				return
 			}
 
 			userId := resp.UserId
 			dctx := context.WithValue(r.Context(), userIdContextKey{}, userId)
-			next(w, r.WithContext(dctx))
-		}
+			next.ServeHTTP(w, r.WithContext(dctx))
+		})
 	}
 }

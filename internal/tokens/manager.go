@@ -2,6 +2,7 @@ package tokens
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -50,7 +51,7 @@ func (tm *Manager) Check(ctx context.Context, plain string) (bool, *domain.Token
 	hash := tm.Tokener.Hash(plain)
 	token, err := tm.Repository.Get(ctx, tm.Type, hash)
 	if err != nil {
-		if errs.IsNotFound(err) {
+		if errors.Is(err, errs.NotFound) {
 			return false, nil, nil
 		}
 		return false, nil, fmt.Errorf("'Repository.Get' failed: %w", err)
@@ -65,7 +66,7 @@ func (tm *Manager) Check(ctx context.Context, plain string) (bool, *domain.Token
 
 func (tm *Manager) Use(ctx context.Context, token *domain.Token) error {
 	if !tm.isTokenValid(token) {
-		return errs.NewFailedPrecondition("expired or invalid token")
+		return fmt.Errorf("%w: expired or invalid token", errs.FailedPrecondition)
 	}
 
 	now := time.Now().UTC()
@@ -78,7 +79,7 @@ func (tm *Manager) Use(ctx context.Context, token *domain.Token) error {
 
 func (tm *Manager) Revoke(ctx context.Context, token *domain.Token) error {
 	if !tm.isTokenValid(token) {
-		return errs.NewFailedPrecondition("expired or invalid token")
+		return fmt.Errorf("%w: expired or invalid token", errs.FailedPrecondition)
 	}
 
 	token.IsRevoked = true
@@ -91,7 +92,7 @@ func (tm *Manager) Revoke(ctx context.Context, token *domain.Token) error {
 func (tm *Manager) IsLastTokenStillValid(ctx context.Context, userId string) (bool, error) {
 	lastToken, err := tm.Repository.GetLast(ctx, userId, tm.Type)
 	if err != nil {
-		if errs.IsNotFound(err) {
+		if errors.Is(err, errs.NotFound) {
 			return false, nil
 		} else {
 			return false, fmt.Errorf("'Repository.GetLast' failed: %w", err)

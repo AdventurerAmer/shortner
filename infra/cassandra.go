@@ -2,11 +2,9 @@ package infra
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/AdventurerAmer/shortner/config"
-	"github.com/AdventurerAmer/shortner/errs"
 	gocql "github.com/apache/cassandra-gocql-driver/v2"
 )
 
@@ -57,22 +55,15 @@ func (c *Cassandra) Disconnect(ctx context.Context) error {
 }
 
 func (c *Cassandra) Execute(ctx context.Context, query string) error {
-	if err := c.Session.Query(query).ExecContext(ctx); err != nil {
-		if errors.Is(err, context.DeadlineExceeded) {
-			return errs.NewTimeout(err)
-		}
-		return fmt.Errorf("'session.Query' failed: %w", err)
-	}
-	return nil
+	return c.Session.Query(query).ExecContext(ctx)
 }
 
 func (c *Cassandra) Ping(ctx context.Context) error {
-	var releaseVersion string
+	stmt := `
+		SELECT release_version FROM system.local
+	`
 	// system.local is always accessible by any authenticated user
-	query := c.Session.Query("SELECT release_version FROM system.local").
-		Consistency(gocql.One)
-	if err := query.ScanContext(ctx, &releaseVersion); err != nil {
-		return fmt.Errorf("'query.ScanContext' failed: %w", err)
-	}
-	return nil
+	query := c.Session.Query(stmt).Consistency(gocql.One)
+	var releaseVersion string
+	return query.ScanContext(ctx, &releaseVersion)
 }

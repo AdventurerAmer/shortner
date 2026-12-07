@@ -2,6 +2,7 @@ package analytics
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -72,7 +73,7 @@ func TestAnalyticsService_ClickHouseRepo(t *testing.T) {
 		}
 		resp, err := service.Get(ctx, req)
 		if err != nil {
-			if errs.IsNotFound(err) {
+			if errors.Is(err, errs.NotFound) {
 				t.Fatalf("expected no error, got %+v", err)
 			}
 			t.Skipf("get analytic failed: %+v", err)

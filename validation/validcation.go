@@ -24,8 +24,8 @@ func Validate(s any) error {
 	return nil
 }
 
-func formatValidationErrors(err error) errs.Fields {
-	fields := make(errs.Fields)
+func formatValidationErrors(err error) map[string]string {
+	fields := make(map[string]string)
 	for _, err := range err.(validator.ValidationErrors) {
 		key := err.Namespace()
 		parts := strings.Split(key, ".")
