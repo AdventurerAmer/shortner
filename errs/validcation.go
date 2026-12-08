@@ -1,12 +1,24 @@
-package validation
+package errs
 
 import (
+	"fmt"
 	"reflect"
 	"strings"
 
-	"github.com/AdventurerAmer/shortner/errs"
 	"github.com/go-playground/validator/v10"
 )
+
+type Validation struct {
+	Fields map[string]string
+}
+
+func NewValidation(fields map[string]string) *Validation {
+	return &Validation{Fields: fields}
+}
+
+func (v *Validation) Error() string {
+	return fmt.Sprintf("validation: %+v", v.Fields)
+}
 
 func Validate(s any) error {
 	v := validator.New(validator.WithRequiredStructEnabled())
@@ -19,7 +31,7 @@ func Validate(s any) error {
 	})
 	if err := v.Struct(s); err != nil {
 		fields := formatValidationErrors(err)
-		return errs.NewValidation(fields)
+		return NewValidation(fields)
 	}
 	return nil
 }
@@ -30,12 +42,12 @@ func formatValidationErrors(err error) map[string]string {
 		key := err.Namespace()
 		parts := strings.Split(key, ".")
 		field := strings.Join(parts[1:], ".")
-		fields[field] = getErrorMessage(err)
+		fields[field] = formatErrMsg(err)
 	}
 	return fields
 }
 
-func getErrorMessage(err validator.FieldError) string {
+func formatErrMsg(err validator.FieldError) string {
 	switch err.Tag() {
 	case "required":
 		return "This field is required"

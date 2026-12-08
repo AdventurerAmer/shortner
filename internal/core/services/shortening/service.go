@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/AdventurerAmer/shortner/errs"
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
 	"github.com/AdventurerAmer/shortner/snowflake"
 	"github.com/AdventurerAmer/shortner/telemetry"
-	"github.com/AdventurerAmer/shortner/validation"
 )
 
 type Config struct {
@@ -33,7 +33,7 @@ func (srv *service) Shorten(ctx context.Context, userId string, req ports.Shorte
 	defer span.End()
 
 	// TODO: check if userId is valid
-	if err := validation.Validate(&req); err != nil {
+	if err := errs.Validate(&req); err != nil {
 		span.RecordError(err)
 		return ports.ShortenURLResponse{}, fmt.Errorf("validation failed: %w", err)
 	}

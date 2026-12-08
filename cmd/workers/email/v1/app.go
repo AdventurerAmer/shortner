@@ -17,11 +17,11 @@ import (
 	"github.com/AdventurerAmer/shortner/internal/brokers"
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
-	"github.com/AdventurerAmer/shortner/internal/repos/usersrepo"
+	"github.com/AdventurerAmer/shortner/internal/repos/authrepo"
 	"github.com/AdventurerAmer/shortner/logging"
 	"github.com/AdventurerAmer/shortner/mailer"
 	"github.com/AdventurerAmer/shortner/telemetry"
-	"github.com/AdventurerAmer/shortner/validation"
+	"github.com/google/uuid"
 )
 
 func Run(templates *template.Template) int {
@@ -53,7 +53,7 @@ func Run(templates *template.Template) int {
 	}
 	defer inf.Shutdown(context.Background())
 
-	usersRepo := usersrepo.NewPostgres(postgresCtx.Pool)
+	authRepo := authrepo.NewPostgres(postgresCtx.Pool)
 
 	userCreatedReader := infra.NewKafkaReader(cfg.Infra.Kafka, workerCfg.Name, domain.UserCreatedTopic)
 	defer func() {
@@ -86,7 +86,7 @@ func Run(templates *template.Template) int {
 
 	h := &handler{
 		cfg:       cfg,
-		usersRepo: usersRepo,
+		usersRepo: authRepo,
 		templates: templates,
 		mailer:    mailer.New(&cfg.Mailer),
 	}
@@ -172,12 +172,12 @@ func Run(templates *template.Template) int {
 
 type handler struct {
 	cfg       *config.Config
-	usersRepo ports.UsersRepository
+	usersRepo ports.AuthRepository
 	templates *template.Template
 	mailer    *mailer.Mailer
 }
 
-func (h *handler) verifyUser(ctx context.Context, userId, token string, expiresAt time.Time) error {
+func (h *handler) verifyUser(ctx context.Context, userId uuid.UUID, token string, expiresAt time.Time) error {
 	var user *domain.User
 
 	for range 4 {
@@ -212,7 +212,7 @@ func (h *handler) verifyUser(ctx context.Context, userId, token string, expiresA
 		VerifyURL string
 		ExpiresIn time.Duration
 	}{
-		Name:      user.DisplayName,
+		Name:      user.Handle,
 		VerifyURL: fmt.Sprintf("http://%s/api/v1/auth/verify?token=%s", addr, token),
 		ExpiresIn: expiresAt.Sub(now),
 	}
@@ -236,7 +236,7 @@ func (h *handler) verifyUser(ctx context.Context, userId, token string, expiresA
 }
 
 func (h *handler) resetPassword(ctx context.Context, e domain.UserPasswordResetEvent) error {
-	if err := validation.Validate(e); err != nil {
+	if err := errs.Validate(e); err != nil {
 		return fmt.Errorf("validation failed: %w", err)
 	}
 
@@ -257,7 +257,7 @@ func (h *handler) resetPassword(ctx context.Context, e domain.UserPasswordResetE
 		ResetURL  string
 		ExpiresIn time.Duration
 	}{
-		Name:      user.DisplayName,
+		Name:      user.Handle,
 		ResetURL:  fmt.Sprintf("http://%s/api/v1/auth/reset-password?token=%s", addr, e.Token),
 		ExpiresIn: e.ExpiresAt.Sub(now),
 	}

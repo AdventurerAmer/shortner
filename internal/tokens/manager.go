@@ -9,6 +9,7 @@ import (
 	"github.com/AdventurerAmer/shortner/errs"
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
+	"github.com/google/uuid"
 )
 
 type Manager struct {
@@ -27,7 +28,7 @@ func NewManager(tokener ports.Tokener, repository ports.TokensRepository, tokenT
 	}
 }
 
-func (tm *Manager) Create(ctx context.Context, userId string) (*domain.Token, string, error) {
+func (tm *Manager) Create(ctx context.Context, userId uuid.UUID) (*domain.Token, string, error) {
 	plain, hash, err := tm.Tokener.Generate()
 	if err != nil {
 		return nil, "", fmt.Errorf("'Tokener.Generate' failed: %w", err)
@@ -89,7 +90,7 @@ func (tm *Manager) Revoke(ctx context.Context, token *domain.Token) error {
 	return nil
 }
 
-func (tm *Manager) IsLastTokenStillValid(ctx context.Context, userId string) (bool, error) {
+func (tm *Manager) IsLastTokenStillValid(ctx context.Context, userId uuid.UUID) (bool, error) {
 	lastToken, err := tm.Repository.GetLast(ctx, userId, tm.Type)
 	if err != nil {
 		if errors.Is(err, errs.NotFound) {

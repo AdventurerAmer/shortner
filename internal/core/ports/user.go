@@ -2,16 +2,25 @@ package ports
 
 import (
 	"context"
+	"time"
 
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
+	"github.com/google/uuid"
 )
 
-type UsersRepository interface {
+type AuthRepository interface {
 	Create(ctx context.Context, user *domain.User) error
-	Get(ctx context.Context, id string) (*domain.User, error)
+	Get(ctx context.Context, id uuid.UUID) (*domain.User, error)
 	GetByEmail(ctx context.Context, email string) (*domain.User, error)
 	Update(ctx context.Context, user *domain.User) error
-	Delete(ctx context.Context, id string) error
+	Delete(ctx context.Context, id uuid.UUID) error
+
+	CreateRefreshToken(ctx context.Context, userId uuid.UUID, tokenHash []byte, familyId uuid.UUID, parentId *uuid.UUID, expiresAt time.Time) error
+	GetRefreshTokenForUpdate(ctx context.Context, tokenHash []byte) (*domain.RefreshToken, error)
+	RevokeFamily(ctx context.Context, familyId uuid.UUID) (int64, error)
+	RotateRefreshToken(ctx context.Context, id uuid.UUID) error
+	RevokeFamilyOf(ctx context.Context, tokenHash []byte) error
+	WithTx(ctx context.Context, fn func(tctx context.Context) error) error
 }
 
 type UsersService interface {
@@ -21,7 +30,7 @@ type UsersService interface {
 }
 
 type GetUserRequest struct {
-	Id string `json:"id" validate:"required"`
+	Id uuid.UUID `json:"id" validate:"required"`
 }
 
 type GetUserResponse struct {
@@ -29,8 +38,8 @@ type GetUserResponse struct {
 }
 
 type UpdateUserRequest struct {
-	Id          string  `json:"id" validate:"required"`
-	DisplayName *string `json:"displayName" validate:"omitempty,min=3,max=32"`
+	Id     uuid.UUID `json:"id" validate:"required"`
+	Handle *string   `json:"handle" validate:"omitempty,min=3,max=32"`
 }
 
 type UpdateUserResponse struct {
@@ -38,7 +47,7 @@ type UpdateUserResponse struct {
 }
 
 type DeleteUserRequest struct {
-	Id string `json:"id" validate:"required"`
+	Id uuid.UUID `json:"id" validate:"required"`
 }
 
 type DeleteUserResponse struct {

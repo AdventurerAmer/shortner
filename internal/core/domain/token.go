@@ -1,6 +1,10 @@
 package domain
 
-import "time"
+import (
+	"time"
+
+	"github.com/google/uuid"
+)
 
 type TokenType string
 
@@ -12,7 +16,7 @@ const (
 type Token struct {
 	Id        string     `json:"id"`
 	Type      TokenType  `json:"type"`
-	UserId    string     `json:"userId"`
+	UserId    uuid.UUID  `json:"userId"`
 	Hash      string     `json:"hash"`
 	CreatedAt time.Time  `json:"createdAt"`
 	ExpiresAt time.Time  `json:"expiresAt"`

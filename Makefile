@@ -22,6 +22,15 @@ auth-migrate-down:
 auth-migrate-version:
 	@migrate -path $(AUTH_MIGRATIONS_PATH) -database $(AUTH_DB_URL) version
 
+# secrets
+.PHONY: gen-auth-keys
+gen-auth-keys:
+	@mkdir -p secrets/auth
+	@test ! -e secrets/auth/ed25519.pem || (echo "secrets/auth/ed25519.pem exists, keeping it" && exit 1)
+	@umask 077 && openssl genpkey -algorithm ed25519 -out secrets/auth/ed25519.pem
+	@openssl pkey -in secrets/auth/ed25519.pem -pubout -out secrets/auth/ed25519.pub.pem
+	@ls -l secrets
+
 # services
 
 PHONY: run-auth run-users run-shortening run-redirecting run-analytics run-clicks run-email

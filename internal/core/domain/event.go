@@ -2,6 +2,8 @@ package domain
 
 import (
 	"time"
+
+	"github.com/google/uuid"
 )
 
 type Topic string
@@ -22,21 +24,21 @@ type ClickEvent struct {
 
 type UserCreatedEvent struct {
 	Id                         string    `json:"id"`
-	UserId                     string    `json:"userId"`
+	UserId                     uuid.UUID `json:"userId"`
 	VerificationToken          string    `json:"verificationToken"`
 	VerificationTokenExpiresAt time.Time `json:"verificationTokenExpiresAt"`
 }
 
 type UserVerificationEvent struct {
 	Id        string    `json:"id"`
-	UserId    string    `json:"userId"`
+	UserId    uuid.UUID `json:"userId"`
 	Token     string    `json:"token"`
 	ExpiresAt time.Time `json:"expiresAt"`
 }
 
 type UserPasswordResetEvent struct {
 	Id        string    `json:"id"`
-	UserId    string    `json:"userId"`
+	UserId    uuid.UUID `json:"userId"`
 	Token     string    `json:"token"`
 	ExpiresAt time.Time `json:"expiresAt"`
 }

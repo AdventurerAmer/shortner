@@ -1,6 +1,6 @@
 module github.com/AdventurerAmer/shortner
 
-go 1.25.11
+go 1.26.0
 
 require (
 	github.com/ClickHouse/clickhouse-go/v2 v2.47.0

@@ -7,6 +7,7 @@ import (
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
 	"github.com/AdventurerAmer/shortner/internal/postgres"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -52,7 +53,7 @@ func (repo *postgresRepo) Get(ctx context.Context, tokenType domain.TokenType, h
 	return &token, nil
 }
 
-func (repo *postgresRepo) GetLast(ctx context.Context, userId string, tokenType domain.TokenType) (*domain.Token, error) {
+func (repo *postgresRepo) GetLast(ctx context.Context, userId uuid.UUID, tokenType domain.TokenType) (*domain.Token, error) {
 	query := `
 		SELECT id, hash, created_at, expires_at, used_at, is_revoked 
 		FROM tokens

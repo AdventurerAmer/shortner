@@ -28,7 +28,7 @@ func (h *handlers) register(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	resp, _, err := h.service.Register(dctx, req)
+	resp, err := h.service.Register(dctx, req)
 	if err != nil {
 		return fmt.Errorf("'service.Register' failed: %w", err)
 	}

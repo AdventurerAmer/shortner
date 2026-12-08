@@ -11,17 +11,11 @@ import (
 	"github.com/AdventurerAmer/shortner/health"
 	"github.com/AdventurerAmer/shortner/infra"
 	"github.com/AdventurerAmer/shortner/internal/apps/web"
-	"github.com/AdventurerAmer/shortner/internal/brokers"
-	"github.com/AdventurerAmer/shortner/internal/core/domain"
 	"github.com/AdventurerAmer/shortner/internal/core/services/auth"
 	"github.com/AdventurerAmer/shortner/internal/core/services/users"
 	"github.com/AdventurerAmer/shortner/internal/middlewares"
-	"github.com/AdventurerAmer/shortner/internal/postgres"
-	"github.com/AdventurerAmer/shortner/internal/repos/tokensrepo"
-	"github.com/AdventurerAmer/shortner/internal/repos/usersrepo"
-	"github.com/AdventurerAmer/shortner/internal/tokens"
+	"github.com/AdventurerAmer/shortner/internal/repos/authrepo"
 	"github.com/AdventurerAmer/shortner/logging"
-	"github.com/AdventurerAmer/shortner/password"
 )
 
 func Run() int {
@@ -54,59 +48,16 @@ func Run() int {
 	}
 	defer inf.Shutdown(context.Background())
 
-	userCreatedWriter := infra.NewKafkaWriter(cfg.Infra.Kafka, domain.UserCreatedTopic)
-	defer func() {
-		err := userCreatedWriter.Close()
-		if err != nil {
-			logger.Error("failed to close kafka writer", "error", err)
-		}
-	}()
-
-	userVerificationWriter := infra.NewKafkaWriter(cfg.Infra.Kafka, domain.UserVerificationTopic)
-	defer func() {
-		err := userCreatedWriter.Close()
-		if err != nil {
-			logger.Error("failed to close kafka writer", "error", err)
-		}
-	}()
-
-	userPasswordResetWriter := infra.NewKafkaWriter(cfg.Infra.Kafka, domain.UserVerificationTopic)
-	defer func() {
-		err := userCreatedWriter.Close()
-		if err != nil {
-			logger.Error("failed to close kafka writer", "error", err)
-		}
-	}()
-
-	userCreatedProducer := brokers.NewKafkaProducer(userCreatedWriter)
-	userVerificationProducer := brokers.NewKafkaProducer(userVerificationWriter)
-	userPasswordResetProducer := brokers.NewKafkaProducer(userPasswordResetWriter)
-
-	// redisCache := caches.NewRedis(redisCtx.Client)
-	usersRepo := usersrepo.NewPostgres(postgresCtx.Pool)
-	tokensrepo := tokensrepo.NewPostgres(postgresCtx.Pool)
-
-	authServiceCfg := auth.Config{
-		Transactor:                postgres.NewTransactor(postgresCtx.Pool),
-		UsersRepo:                 usersRepo,
-		PasswordManager:           password.NewArgon2(),
-		UserCreatedProducer:       userCreatedProducer,
-		UserVerficiationProducer:  userVerificationProducer,
-		UserPasswordResetProducer: userPasswordResetProducer,
-		VerificationTokenManager: tokens.NewManager(
-			tokens.NewHMAC(cfg.Tokens.UserVerification.Secret),
-			tokensrepo, domain.TokenTypeVerification, cfg.Tokens.UserVerification.ExpiresAfter),
-		PasswordResetTokenManager: tokens.NewManager(
-			tokens.NewHMAC(cfg.Tokens.UserPasswordReset.Secret),
-			tokensrepo, domain.TokenTypePasswordReset, cfg.Tokens.UserPasswordReset.ExpiresAfter),
-		JWTSecret:            cfg.Auth.Secret,
-		JWTIssuer:            cfg.App.Name,
-		JWTTokenExpiresAfter: cfg.Auth.TokenExpiresAfter,
+	authKey, err := auth.ReadPublicKey("./secrets/auth/ed25519.pub.pem")
+	if err != nil {
+		logger.Error("read auth public key failed", "error", err)
+		return 1
 	}
-	authService := auth.New(authServiceCfg)
+
+	authRepo := authrepo.NewPostgres(postgresCtx.Pool)
 
 	usersServiceCfg := users.Config{
-		UsersRepo: usersRepo,
+		UsersRepo: authRepo,
 	}
 
 	usersService := users.New(usersServiceCfg)
@@ -139,8 +90,6 @@ func Run() int {
 		return nil
 	}
 
-	authMiddleware := middlewares.NewAuth(authService)
-
 	handlers := newHandlers(usersService)
 
 	mux := http.NewServeMux()
@@ -152,8 +101,8 @@ func Run() int {
 		web.Logging(),
 		web.Recover(cfg.Env),
 		web.Timeout(serviceCfg.DefaultTimeout),
-		authMiddleware,
 	))
+
 	mux.Handle("PUT /api/v1/users/me", web.Chain(
 		web.Handler(handlers.update),
 		web.Trace(),
@@ -161,7 +110,7 @@ func Run() int {
 		web.Logging(),
 		web.Recover(cfg.Env),
 		web.Timeout(serviceCfg.DefaultTimeout),
-		authMiddleware,
+		middlewares.Authed(auth.NewVerifier(authKey)),
 	))
 
 	app := web.New(serviceCfg, cfg, logger)

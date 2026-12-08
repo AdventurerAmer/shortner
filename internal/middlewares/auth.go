@@ -6,17 +6,18 @@ import (
 	"strings"
 
 	"github.com/AdventurerAmer/shortner/internal/apps/web"
-	"github.com/AdventurerAmer/shortner/internal/core/ports"
+	"github.com/AdventurerAmer/shortner/internal/core/services/auth"
+	"github.com/google/uuid"
 )
 
 type userIdContextKey struct{}
 
-func UserIdFromContext(ctx context.Context) string {
-	userId, _ := ctx.Value(userIdContextKey{}).(string)
+func UserIdFromContext(ctx context.Context) uuid.UUID {
+	userId, _ := ctx.Value(userIdContextKey{}).(uuid.UUID)
 	return userId
 }
 
-func NewAuth(auth ports.AuthService) web.Middleware {
+func Authed(verifier *auth.Verifier) web.Middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			prefix := "Bearer "
@@ -27,14 +28,14 @@ func NewAuth(auth ports.AuthService) web.Middleware {
 			}
 			tokenStr := strings.TrimPrefix(authHeader, prefix)
 
-			resp, err := auth.VerifyToken(r.Context(), ports.VerifyTokenRequest{Token: tokenStr})
+			user, err := verifier.Verify(tokenStr)
 			if err != nil {
-				web.WriteJSON(map[string]any{"message": err.Error()}, http.StatusUnauthorized, w)
+				web.WriteJSON(map[string]any{"message": "invalid or expired token"}, http.StatusUnauthorized, w)
 				return
 			}
 
-			userId := resp.UserId
-			dctx := context.WithValue(r.Context(), userIdContextKey{}, userId)
+			dctx := context.WithValue(r.Context(), userIdContextKey{}, user.Id)
+
 			next.ServeHTTP(w, r.WithContext(dctx))
 		})
 	}

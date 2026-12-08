@@ -2,14 +2,16 @@ package ports
 
 import (
 	"context"
+	"time"
 
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
+	"github.com/google/uuid"
 )
 
 type AuthService interface {
-	Register(ctx context.Context, req RegisterRequest) (RegisterResponse, *domain.User, error)
+	Register(ctx context.Context, req RegisterRequest) (RegisterResponse, error)
 	Login(ctx context.Context, req LoginRequest) (LoginResponse, error)
-	VerifyToken(ctx context.Context, req VerifyTokenRequest) (VerifyTokenResponse, error)
+	Refresh(ctx context.Context, req RefreshRequest) (RefreshResponse, error)
 
 	SendVerification(ctx context.Context, req SendVerificationRequest) (SendVerificationResponse, error)
 	VerifyUser(ctx context.Context, req VerifyUserRequest) (VerifyResponse, error)
@@ -19,9 +21,9 @@ type AuthService interface {
 }
 
 type RegisterRequest struct {
-	Email       string `json:"email" validate:"required,email"`
-	DisplayName string `json:"displayName" validate:"required,min=3,max=32"`
-	Password    string `json:"password" validate:"required,min=8,max=128"`
+	Email    string `json:"email" validate:"required,email"`
+	Handle   string `json:"handle" validate:"required,min=3,max=32"`
+	Password string `json:"password" validate:"required,min=8,max=128"`
 }
 
 type RegisterResponse struct {
@@ -34,7 +36,26 @@ type LoginRequest struct {
 }
 
 type LoginResponse struct {
+	Access    string        `json:"access"`
+	ExpiresIn time.Duration `json:"expiresIn"`
+	Refresh   string        `json:"refresh"`
+}
+
+type LogoutRequest struct {
 	Token string `json:"token"`
+}
+
+type LogoutResponse struct {
+}
+
+type RefreshRequest struct {
+	Token string `json:"token"`
+}
+
+type RefreshResponse struct {
+	Access    string        `json:"access"`
+	ExpiresIn time.Duration `json:"expiresIn"`
+	Refresh   string        `json:"refresh"`
 }
 
 type VerifyTokenRequest struct {
@@ -79,9 +100,9 @@ type ResetPasswordResponse struct {
 }
 
 type ChangePasswordRequest struct {
-	UserId          string `json:"userId" validate:"required"`
-	CurrentPassword string `json:"currentPassword" validate:"required"`
-	NewPassword     string `json:"newPassword" validate:"required,min=8,max=128"`
+	UserId          uuid.UUID `json:"userId" validate:"required"`
+	CurrentPassword string    `json:"currentPassword" validate:"required"`
+	NewPassword     string    `json:"newPassword" validate:"required,min=8,max=128"`
 }
 
 type ChangePasswordResponse struct {

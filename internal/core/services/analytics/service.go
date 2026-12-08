@@ -4,9 +4,9 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/AdventurerAmer/shortner/errs"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
 	"github.com/AdventurerAmer/shortner/telemetry"
-	"github.com/AdventurerAmer/shortner/validation"
 )
 
 type Config struct {
@@ -27,9 +27,9 @@ func (srv *service) Get(ctx context.Context, req ports.GetAnalyticRequest) (port
 	dctx, span := telemetry.NewSpan(ctx, "Analytics Service: Get")
 	defer span.End()
 
-	if err := validation.Validate(&req); err != nil {
+	if err := errs.Validate(&req); err != nil {
 		span.RecordError(err)
-		return ports.GetAnalyticResponse{}, fmt.Errorf("validation failed: %w", err)
+		return ports.GetAnalyticResponse{}, err
 	}
 	stat, err := srv.AnalyticClicksRepo.Get(dctx, req.Alias)
 	if err != nil {

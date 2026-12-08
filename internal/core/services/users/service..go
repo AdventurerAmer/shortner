@@ -5,13 +5,13 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/AdventurerAmer/shortner/errs"
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
-	"github.com/AdventurerAmer/shortner/validation"
 )
 
 type Config struct {
-	UsersRepo ports.UsersRepository
+	UsersRepo ports.AuthRepository
 }
 
 type service struct {
@@ -25,7 +25,7 @@ func New(cfg Config) ports.UsersService {
 }
 
 func (srv *service) Get(ctx context.Context, req ports.GetUserRequest) (ports.GetUserResponse, error) {
-	if err := validation.Validate(req); err != nil {
+	if err := errs.Validate(req); err != nil {
 		return ports.GetUserResponse{}, fmt.Errorf("validation failed: %w", err)
 	}
 
@@ -41,7 +41,7 @@ func (srv *service) Get(ctx context.Context, req ports.GetUserRequest) (ports.Ge
 }
 
 func (srv *service) Update(ctx context.Context, req ports.UpdateUserRequest) (ports.UpdateUserResponse, error) {
-	if err := validation.Validate(req); err != nil {
+	if err := errs.Validate(req); err != nil {
 		return ports.UpdateUserResponse{}, fmt.Errorf("validation failed: %w", err)
 	}
 
@@ -50,8 +50,8 @@ func (srv *service) Update(ctx context.Context, req ports.UpdateUserRequest) (po
 		return ports.UpdateUserResponse{}, fmt.Errorf("'UsersRepo.Get' failed: %w", err)
 	}
 
-	if req.DisplayName != nil {
-		user.DisplayName = *req.DisplayName
+	if req.Handle != nil {
+		user.Handle = *req.Handle
 	}
 
 	user.UpdatedAt = time.Now().UTC()
@@ -67,7 +67,7 @@ func (srv *service) Update(ctx context.Context, req ports.UpdateUserRequest) (po
 }
 
 func (srv *service) Delete(ctx context.Context, req ports.DeleteUserRequest) (ports.DeleteUserResponse, error) {
-	if err := validation.Validate(req); err != nil {
+	if err := errs.Validate(req); err != nil {
 		return ports.DeleteUserResponse{}, fmt.Errorf("validation failed: %w", err)
 	}
 	if err := srv.UsersRepo.Delete(ctx, req.Id); err != nil {

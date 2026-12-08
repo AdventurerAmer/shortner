@@ -8,8 +8,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/AdventurerAmer/shortner/errs"
 	"github.com/AdventurerAmer/shortner/logging"
-	"github.com/AdventurerAmer/shortner/validation"
 	"github.com/joho/godotenv"
 	"github.com/knadh/koanf/parsers/yaml"
 	"github.com/knadh/koanf/providers/env/v2"
@@ -94,7 +94,7 @@ func Load() (*Config, error) {
 
 	setDefaults(&cfg)
 
-	if err := validation.Validate(cfg); err != nil {
+	if err := errs.Validate(cfg); err != nil {
 		return nil, err
 	}
 

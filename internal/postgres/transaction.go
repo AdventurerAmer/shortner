@@ -9,16 +9,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-type transactor struct {
-	pool *pgxpool.Pool
-}
-
-func NewTransactor(pool *pgxpool.Pool) ports.Transactor {
-	return &transactor{
-		pool: pool,
-	}
-}
-
 type txnContextKey struct{}
 
 func txFromContext(ctx context.Context) pgx.Tx {
@@ -26,13 +16,13 @@ func txFromContext(ctx context.Context) pgx.Tx {
 	return tx
 }
 
-func (t *transactor) WithTransaction(ctx context.Context, fn ports.TxnFunc) error {
+func WithTx(ctx context.Context, pool *pgxpool.Pool, fn ports.TxnFunc) error {
 	tx := txFromContext(ctx)
 	if tx != nil {
 		return fn(ctx)
 	}
 
-	tx, err := t.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
+	tx, err := pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
 	if err != nil {
 		return fmt.Errorf("'db.BeginTx' failed: %w", err)
 	}

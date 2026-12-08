@@ -4,9 +4,9 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/AdventurerAmer/shortner/errs"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
 	"github.com/AdventurerAmer/shortner/telemetry"
-	"github.com/AdventurerAmer/shortner/validation"
 )
 
 type Config struct {
@@ -27,7 +27,7 @@ func (srv *service) Redirect(ctx context.Context, req ports.RedirectRequest) (po
 	dctx, span := telemetry.NewSpan(ctx, "Redirecting Service: Redirect")
 	defer span.End()
 
-	if err := validation.Validate(&req); err != nil {
+	if err := errs.Validate(&req); err != nil {
 		span.RecordError(err)
 		return ports.RedirectResponse{}, fmt.Errorf("validation failed: %w", err)
 	}
