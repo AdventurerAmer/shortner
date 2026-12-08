@@ -7,9 +7,9 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/AdventurerAmer/shortner/apps/worker"
 	"github.com/AdventurerAmer/shortner/config"
 	"github.com/AdventurerAmer/shortner/infra"
+	"github.com/AdventurerAmer/shortner/internal/apps/worker"
 	"github.com/AdventurerAmer/shortner/internal/brokers"
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"

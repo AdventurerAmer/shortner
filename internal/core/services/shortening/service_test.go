@@ -15,8 +15,6 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
 	"github.com/google/uuid"
-
-	cassandraMigratorv1 "github.com/AdventurerAmer/shortner/cmd/migrators/cassandra/v1"
 )
 
 func TestShorteningService_CassandraRepo(t *testing.T) {
@@ -33,9 +31,11 @@ func TestShorteningService_CassandraRepo(t *testing.T) {
 	cassandra := test.Cassandra(ctx, t)
 	defer cassandra.Disconnect(context.Background())
 
-	if err := cassandraMigratorv1.Run(ctx, &cassandra); err != nil {
-		t.Fatal(err)
-	}
+	// if err := cassandraMigratorv1.Run(ctx, &cassandra); err != nil {
+	// 	t.Fatal(err)
+	// }
+
+	// TODO: add migrations here
 
 	keyspace := cfg.Infra.Cassandra.Keyspace
 	repo := urlmappingsrepo.NewCassandra(cassandra.Session, keyspace, ports.NewCacheStub())

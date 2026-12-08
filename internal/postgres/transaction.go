@@ -1,27 +1,28 @@
-package postgresutils
+package postgres
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type transactor struct {
-	db *sql.DB
+	pool *pgxpool.Pool
 }
 
-func NewTransactor(db *sql.DB) ports.Transactor {
+func NewTransactor(pool *pgxpool.Pool) ports.Transactor {
 	return &transactor{
-		db: db,
+		pool: pool,
 	}
 }
 
 type txnContextKey struct{}
 
-func txFromContext(ctx context.Context) *sql.Tx {
-	tx, _ := ctx.Value(txnContextKey{}).(*sql.Tx)
+func txFromContext(ctx context.Context) pgx.Tx {
+	tx, _ := ctx.Value(txnContextKey{}).(pgx.Tx)
 	return tx
 }
 
@@ -31,20 +32,17 @@ func (t *transactor) WithTransaction(ctx context.Context, fn ports.TxnFunc) erro
 		return fn(ctx)
 	}
 
-	opts := &sql.TxOptions{
-		Isolation: sql.LevelReadCommitted, // Default for PostgreSQL
-	}
-	tx, err := t.db.BeginTx(ctx, opts)
+	tx, err := t.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
 	if err != nil {
 		return fmt.Errorf("'db.BeginTx' failed: %w", err)
 	}
+	defer tx.Rollback(ctx)
 
 	dctx := context.WithValue(ctx, txnContextKey{}, tx)
 	if err := fn(dctx); err != nil {
-		_ = tx.Rollback()
 		return err
 	}
-	if err := tx.Commit(); err != nil {
+	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("'tx.Commit' failed: %w", err)
 	}
 	return nil

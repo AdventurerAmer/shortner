@@ -6,10 +6,10 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/AdventurerAmer/shortner/apps/web"
 	"github.com/AdventurerAmer/shortner/config"
 	"github.com/AdventurerAmer/shortner/health"
 	"github.com/AdventurerAmer/shortner/infra"
+	"github.com/AdventurerAmer/shortner/internal/apps/web"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
 	"github.com/AdventurerAmer/shortner/internal/core/services/shortening"
 	"github.com/AdventurerAmer/shortner/internal/repos/urlmappingsrepo"

@@ -2,21 +2,20 @@ package usersrepo
 
 import (
 	"context"
-	"database/sql"
-	"fmt"
 
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
-	"github.com/AdventurerAmer/shortner/postgresutils"
+	"github.com/AdventurerAmer/shortner/internal/postgres"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type postgresRepo struct {
-	db *sql.DB
+	pool *pgxpool.Pool
 }
 
-func NewPostgres(db *sql.DB) ports.UsersRepository {
+func NewPostgres(pool *pgxpool.Pool) ports.UsersRepository {
 	return &postgresRepo{
-		db: db,
+		pool: pool,
 	}
 }
 
@@ -26,9 +25,9 @@ func (repo *postgresRepo) Create(ctx context.Context, user *domain.User) error {
 		VALUES ($1, $2, $3, $4, $5)
 		RETURNING id
 	`
-	row := postgresutils.QueryRow(ctx, repo.db, query, user.Email, user.PasswordHash, user.DisplayName, user.CreatedAt, user.UpdatedAt)
+	row := postgres.QueryRow(ctx, repo.pool, query, user.Email, user.PasswordHash, user.DisplayName, user.CreatedAt, user.UpdatedAt)
 	if err := row.Scan(&user.Id); err != nil {
-		return fmt.Errorf("'row.Scan' failed: %w", err)
+		return err
 	}
 
 	return nil
@@ -40,13 +39,13 @@ func (repo *postgresRepo) Get(ctx context.Context, id string) (*domain.User, err
 		FROM users 
 		WHERE id = $1`
 
-	row := postgresutils.QueryRow(ctx, repo.db, query, id)
+	row := postgres.QueryRow(ctx, repo.pool, query, id)
 
 	user := domain.User{
 		Id: id,
 	}
 	if err := row.Scan(&user.Email, &user.PasswordHash, &user.DisplayName, &user.IsVerified, &user.IsPendingDelete, &user.CreatedAt, &user.UpdatedAt, &user.Version); err != nil {
-		return nil, fmt.Errorf("'row.Scan' failed: %w", err)
+		return nil, err
 	}
 	return &user, nil
 }
@@ -56,12 +55,12 @@ func (repo *postgresRepo) GetByEmail(ctx context.Context, email string) (*domain
 		SELECT id, password_hash, display_name, is_verified, is_pending_delete, created_at, updated_at, version 
 		FROM users 
 		WHERE email = $1`
-	row := postgresutils.QueryRow(ctx, repo.db, query, email)
+	row := postgres.QueryRow(ctx, repo.pool, query, email)
 	user := domain.User{
 		Email: email,
 	}
 	if err := row.Scan(&user.Id, &user.PasswordHash, &user.DisplayName, &user.IsVerified, &user.IsPendingDelete, &user.CreatedAt, &user.UpdatedAt, &user.Version); err != nil {
-		return nil, fmt.Errorf("'row.Scan' failed: %w", err)
+		return nil, err
 	}
 	return &user, nil
 }
@@ -73,9 +72,9 @@ func (repo *postgresRepo) Update(ctx context.Context, user *domain.User) error {
 		WHERE id = $7 AND version = $8
 		RETURNING version
 	`
-	row := postgresutils.QueryRow(ctx, repo.db, query, user.Email, user.PasswordHash, user.DisplayName, user.IsVerified, user.IsPendingDelete, user.UpdatedAt, user.Id, user.Version)
+	row := postgres.QueryRow(ctx, repo.pool, query, user.Email, user.PasswordHash, user.DisplayName, user.IsVerified, user.IsPendingDelete, user.UpdatedAt, user.Id, user.Version)
 	if err := row.Scan(&user.Version); err != nil {
-		return fmt.Errorf("'row.Scan' failed: %w", err)
+		return err
 	}
 	return nil
 }
@@ -85,8 +84,8 @@ func (repo *postgresRepo) Delete(ctx context.Context, id string) error {
 		DELETE FROM users
 		WHERE id = $1
 	`
-	if _, err := postgresutils.Exec(ctx, repo.db, query, id); err != nil {
-		return fmt.Errorf("'postgresutils.Exec' failed: %w", err)
+	if _, err := postgres.Exec(ctx, repo.pool, query, id); err != nil {
+		return err
 	}
 	return nil
 }

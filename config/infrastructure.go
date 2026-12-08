@@ -3,7 +3,6 @@ package config
 import (
 	"fmt"
 	"net"
-	"time"
 )
 
 type Infrastructure struct {
@@ -15,19 +14,7 @@ type Infrastructure struct {
 }
 
 type Postgres struct {
-	Host               string        `koanf:"host" validate:"required,hostname"`
-	Port               int           `koanf:"port" validate:"required,min=1024,max=65535"`
-	Username           string        `koanf:"username" validate:"required,max=128"`
-	Password           string        `koanf:"password" validate:"required,max=128"`
-	Database           string        `koanf:"database" validate:"required"`
-	SSLMode            string        `koanf:"sslMode" validate:"required,oneof=disable allow prefer require verify-ca verify-full"`
-	MaxOpenConnections int           `koanf:"maxOpenConnections" validate:"required,min=1"`
-	MaxIdelConnections int           `koanf:"maxIdelConnections" validate:"required,min=1"`
-	MaxIdelTime        time.Duration `koanf:"maxIdelTime" validate:"required,min=1"`
-}
-
-func (p Postgres) Addr() string {
-	return net.JoinHostPort(p.Host, fmt.Sprintf("%d", p.Port))
+	URL string `koanf:"URL" validate:"required,url"`
 }
 
 type Cassandra struct {
@@ -55,15 +42,7 @@ func (ch ClickHouse) Addr() string {
 }
 
 type Redis struct {
-	Host     string `koanf:"host" validate:"required,hostname"`
-	Port     int    `koanf:"port" validate:"required,min=1024,max=65535"`
-	Username string `koanf:"username" validate:"required,max=128"`
-	Password string `koanf:"password" validate:"required,max=128"`
-	Database *int   `koanf:"database" validate:"required,gte=0"`
-}
-
-func (r Redis) Addr() string {
-	return net.JoinHostPort(r.Host, fmt.Sprintf("%d", r.Port))
+	URL string `koanf:"URL" validate:"required,url"`
 }
 
 type Kafka struct {

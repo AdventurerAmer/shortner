@@ -5,7 +5,6 @@ import (
 	"testing"
 	"time"
 
-	cassandraMigratorV1 "github.com/AdventurerAmer/shortner/cmd/migrators/cassandra/v1"
 	"github.com/AdventurerAmer/shortner/config"
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
@@ -31,9 +30,11 @@ func TestRedirectingService_CassandraRepo(t *testing.T) {
 	cassandra := test.Cassandra(ctx, t)
 	defer cassandra.Disconnect(context.Background())
 
-	if err := cassandraMigratorV1.Run(ctx, &cassandra); err != nil {
-		t.Fatal(err)
-	}
+	// if err := cassandraMigratorV1.Run(ctx, &cassandra); err != nil {
+	// 	t.Fatal(err)
+	// }
+
+	// TODO: add migrations here
 
 	keyspace := cfg.Infra.Cassandra.Keyspace
 	repo := urlmappingsrepo.NewCassandra(cassandra.Session, keyspace, ports.NewCacheStub())

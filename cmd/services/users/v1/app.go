@@ -6,22 +6,22 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/AdventurerAmer/shortner/apps/web"
 	"github.com/AdventurerAmer/shortner/async/goorch"
 	"github.com/AdventurerAmer/shortner/config"
 	"github.com/AdventurerAmer/shortner/health"
 	"github.com/AdventurerAmer/shortner/infra"
+	"github.com/AdventurerAmer/shortner/internal/apps/web"
 	"github.com/AdventurerAmer/shortner/internal/brokers"
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
 	"github.com/AdventurerAmer/shortner/internal/core/services/auth"
 	"github.com/AdventurerAmer/shortner/internal/core/services/users"
 	"github.com/AdventurerAmer/shortner/internal/middlewares"
+	"github.com/AdventurerAmer/shortner/internal/postgres"
 	"github.com/AdventurerAmer/shortner/internal/repos/tokensrepo"
 	"github.com/AdventurerAmer/shortner/internal/repos/usersrepo"
 	"github.com/AdventurerAmer/shortner/internal/tokens"
 	"github.com/AdventurerAmer/shortner/logging"
 	"github.com/AdventurerAmer/shortner/password"
-	"github.com/AdventurerAmer/shortner/postgresutils"
 )
 
 func Run() int {
@@ -83,11 +83,11 @@ func Run() int {
 	userPasswordResetProducer := brokers.NewKafkaProducer(userPasswordResetWriter)
 
 	// redisCache := caches.NewRedis(redisCtx.Client)
-	usersRepo := usersrepo.NewPostgres(postgresCtx.Database)
-	tokensrepo := tokensrepo.NewPostgres(postgresCtx.Database)
+	usersRepo := usersrepo.NewPostgres(postgresCtx.Pool)
+	tokensrepo := tokensrepo.NewPostgres(postgresCtx.Pool)
 
 	authServiceCfg := auth.Config{
-		Transactor:                postgresutils.NewTransactor(postgresCtx.Database),
+		Transactor:                postgres.NewTransactor(postgresCtx.Pool),
 		UsersRepo:                 usersRepo,
 		PasswordManager:           password.NewArgon2(),
 		UserCreatedProducer:       userCreatedProducer,
@@ -115,7 +115,7 @@ func Run() int {
 	defer orch.CancelAndWait()
 
 	readiness := func(ctx context.Context, checks health.Checks) error {
-		if err := postgresCtx.Database.PingContext(ctx); err != nil {
+		if err := postgresCtx.Pool.Ping(ctx); err != nil {
 			checks["postgres"] = err.Error()
 			return fmt.Errorf("'postgresCtx.Database.PingContext' failed: %w", err)
 		}

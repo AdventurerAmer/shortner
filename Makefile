@@ -1,54 +1,75 @@
-PHONY: shortening
-shortening:
-	@go run ./cmd/services/shortening -env-file=.env.local
+# constants
 
-PHONY: redirecting
-redirecting:
-	@go run ./cmd/services/redirecting -env-file=.env.local
+AUTH_DB_URL := postgres://auth:auth@localhost:5432/auth?sslmode=disable
+export AUTH_DB_URL
 
-PHONY: analytics
-analytics:
-	@go run ./cmd/services/analytics -env-file=.env.local
+AUTH_MIGRATIONS_PATH := ./internal/db/auth/migrations
+export AUTH_MIGRATIONS_PATH
 
-PHONY: users
-users:
-	@go run ./cmd/services/users -env-file=.env.local
+# migrations
 
-PHONY: auth
-auth:
-	@go run ./cmd/services/auth -env-file=.env.local
+PHONY: auth-migrate-create auth-migrate-up auth-migrate-down
 
-PHONY: clicks
-clicks:
-	@go run ./cmd/workers/clicks -env-file=.env.local
+auth-migrate-create:
+	@migrate create -ext sql -dir $(AUTH_MIGRATIONS_PATH) -seq $(NAME)
 
-PHONY: email
-email:
-	@go run ./cmd/workers/email -env-file=.env.local
+auth-migrate-up:
+	@migrate -path $(AUTH_MIGRATIONS_PATH) -database $(AUTH_DB_URL) up
 
-PHONY: postgres
-postgres:
-	@go run ./cmd/migrators/postgres -env-file=.env.local
+auth-migrate-down:
+	@migrate -path $(AUTH_MIGRATIONS_PATH) -database $(AUTH_DB_URL) down 1
 
-PHONY: cassandra
-cassandra:
-	@go run ./cmd/migrators/cassandra -env-file=.env.local
+auth-migrate-version:
+	@migrate -path $(AUTH_MIGRATIONS_PATH) -database $(AUTH_DB_URL) version
 
-PHONY: clickhouse
-clickhouse:
-	@go run ./cmd/migrators/clickhouse -env-file=.env.local
+# services
 
-PHONY: up
+PHONY: run-auth run-users run-shortening run-redirecting run-analytics run-clicks run-email
+
+run-auth:
+	@go build -o ./bin/auth ./cmd/services/auth
+	@./bin/auth -env-file=.env.local
+
+run-users:
+	@go build -o ./bin/users ./cmd/services/users
+	@./bin/users -env-file=.env.local
+
+run-shortening:
+	@go build -o ./bin/shortening ./cmd/services/shortening
+	@./bin/shortening -env-file=.env.local
+
+run-redirecting:
+	@go build -o ./bin/redirecting ./cmd/services/redirecting
+	@./bin/redirecting -env-file=.env.local
+
+run-analytics:
+	@go build -o ./bin/analytics ./cmd/services/analytics
+	@./bin/analytics -env-file=.env.local
+
+run-clicks:
+	@go build -o ./bin/clicks ./cmd/workers/clicks
+	@./bin/clicks -env-file=.env.local
+
+run-email:
+	@go build -o ./bin/email ./cmd/workers/email
+	@./bin/email -env-file=.env.local
+
+# docker
+PHONY: up down downv
+
 up:
-	@docker-compose up --build
+	@docker compose up -d --build --wait
 
-PHONY: down
 down:
 	@docker-compose down
 
-PHONY: downv
 downv:
 	@docker-compose down -v
+
+# infrastructure
+PHONY: auth-exec
+auth-exec:
+	@docker-compose exec postgres psql -U auth -d auth -c "$(QUERY)"
 
 PHONY: test_url_mapping_repo
 test_url_mapping_repo:

@@ -2,11 +2,12 @@ package infra
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 
 	"github.com/AdventurerAmer/shortner/config"
+	"github.com/AdventurerAmer/shortner/internal/postgres"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
@@ -15,34 +16,18 @@ type postgresConfigWrapper struct {
 }
 
 func (cfg *postgresConfigWrapper) Connect(ctx context.Context) (Disconnecter, error) {
-	connStr := fmt.Sprintf("user=%s password=%s host=%s port=%d dbname=%s sslmode=%s", cfg.Username, cfg.Password, cfg.Host, cfg.Port, cfg.Database, cfg.SSLMode)
-	db, err := sql.Open("pgx", connStr)
+	pool, err := postgres.Connect(ctx, cfg.URL)
 	if err != nil {
-		return nil, fmt.Errorf("'sql.Open' failed: %w", err)
+		return nil, fmt.Errorf("postgres connect: %w", err)
 	}
-
-	db.SetMaxOpenConns(cfg.MaxOpenConnections)
-	db.SetMaxIdleConns(cfg.MaxIdelConnections)
-	db.SetConnMaxIdleTime(cfg.MaxIdelTime)
-
-	if err := db.PingContext(ctx); err != nil {
-		return nil, err
-	}
-
-	return &Postgres{Database: db}, nil
+	return &Postgres{Pool: pool}, nil
 }
 
 type Postgres struct {
-	Database *sql.DB
+	Pool *pgxpool.Pool
 }
 
 func (p *Postgres) Disconnect(ctx context.Context) error {
-	return p.Database.Close()
-}
-
-func (p *Postgres) Execute(ctx context.Context, query string) error {
-	if _, err := p.Database.ExecContext(ctx, query); err != nil {
-		return fmt.Errorf("exec: %w", err)
-	}
+	p.Pool.Close()
 	return nil
 }

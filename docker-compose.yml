@@ -1,29 +1,22 @@
 name: "shortner"
 services:
   postgres:
-    image: postgres:18-alpine
-    container_name: shortner-postgres
-    restart: unless-stopped
+    image: postgres:17-alpine
     environment:
       POSTGRES_USER: auth
       POSTGRES_PASSWORD: auth
       POSTGRES_DB: auth
-      # Note: Postgres 18 defaults to /var/lib/postgresql/18/docker. 
-      # Explicitly set PGDATA to maintain reliable named volume mappings.
-      PGDATA: /var/lib/postgresql/data
-
-    healthcheck:
-      test: [ "CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB} -h 127.0.0.1" ]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-      start_period: 30s
-
+    # one extra module: it counts what every statement costs, and it has to be loaded at startup
+    command: [ "postgres", "-c", "shared_preload_libraries=pg_stat_statements", "-c", "pg_stat_statements.track_planning=on" ]
     ports:
       - "5432:5432"
-
     volumes:
-      - pg_data:/var/lib/postgresql
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U auth" ]
+      interval: 2s
+      timeout: 2s
+      retries: 15
 
   cassandra:
     image: cassandra:5.0.8
@@ -68,10 +61,14 @@ services:
 
   redis:
     image: redis:8-alpine
-    container_name: shortner-redis
-    restart: unless-stopped
+    command: [ "redis-server", "--save", "", "--appendonly", "no" ]
     ports:
       - "6379:6379"
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 2s
+      timeout: 2s
+      retries: 15
 
   kafka:
     image: apache/kafka:3.8.0
@@ -128,7 +125,7 @@ services:
       - kafka-data:/tmp/kraft-combined-logs
 
   nginx-proxy:
-    image: nginx:alpine
+    image: nginx:1.30.7
     container_name: shortner-nginx
     ports:
       - "80:80"
@@ -166,7 +163,7 @@ services:
       - "8025:8025" # Web UI
 
 volumes:
-  pg_data:
+  pgdata:
   cassandra-data:
   clickhouse-data:
   clickhouse-logs:
