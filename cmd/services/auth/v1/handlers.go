@@ -6,6 +6,7 @@ import (
 
 	"github.com/AdventurerAmer/shortner/internal/apps/web"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
+	"github.com/AdventurerAmer/shortner/internal/middlewares"
 	"github.com/AdventurerAmer/shortner/telemetry"
 )
 
@@ -53,6 +54,53 @@ func (h *handlers) login(w http.ResponseWriter, r *http.Request) error {
 	return web.WriteJSON(resp, http.StatusOK, w)
 }
 
+func (h *handlers) logout(w http.ResponseWriter, r *http.Request) error {
+	dctx, span := telemetry.NewSpan(r.Context(), "handler: logout")
+	defer span.End()
+
+	var req ports.LogoutRequest
+	if err := web.BindJSON(r, &req); err != nil {
+		return err
+	}
+
+	resp, err := h.service.Logout(dctx, req)
+	if err != nil {
+		return err
+	}
+
+	return web.WriteJSON(resp, http.StatusOK, w)
+}
+
+func (h *handlers) refresh(w http.ResponseWriter, r *http.Request) error {
+	dctx, span := telemetry.NewSpan(r.Context(), "handler: logout")
+	defer span.End()
+
+	var req ports.RefreshRequest
+	if err := web.BindJSON(r, &req); err != nil {
+		return err
+	}
+
+	resp, err := h.service.Refresh(dctx, req)
+	if err != nil {
+		return err
+	}
+
+	return web.WriteJSON(resp, http.StatusOK, w)
+}
+
+func (h *handlers) me(w http.ResponseWriter, r *http.Request) error {
+	dctx, span := telemetry.NewSpan(r.Context(), "handler: me")
+	defer span.End()
+
+	req := ports.GetUserRequest{Id: middlewares.UserIdFromContext(r.Context())}
+	resp, err := h.service.GetUser(dctx, req)
+	if err != nil {
+		return err
+	}
+
+	return web.WriteJSON(resp, http.StatusOK, w)
+}
+
 func (h *handlers) sendVerification(w http.ResponseWriter, r *http.Request) error {
 	dctx, span := telemetry.NewSpan(r.Context(), "handler: sendVerification")
 	defer span.End()
@@ -75,7 +123,7 @@ func (h *handlers) verify(w http.ResponseWriter, r *http.Request) error {
 	defer span.End()
 
 	token := r.URL.Query().Get("token")
-	req := ports.VerifyUserRequest{Token: token}
+	req := ports.VerifyRequest{Token: token}
 	resp, err := h.service.VerifyUser(dctx, req)
 	if err != nil {
 		return fmt.Errorf("'service.VerifyUser' failed: %w", err)

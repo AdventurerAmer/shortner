@@ -1,0 +1,39 @@
+@baseUrl = http://localhost:3030
+@password = the fox jumped over the lazy dog
+@refresh_token = {{login.response.body.refresh}}
+@access_token = {{login.response.body.access}}
+
+### Register
+# @name register
+POST {{baseUrl}}/v1/auth/register
+Content-Type: application/json
+
+{"handle": "alice", "email": "alice@example.com", "password": "{{password}}"}
+
+### Log in
+# @name login
+POST {{baseUrl}}/v1/auth/login
+Content-Type: application/json
+
+{"email": "alice@example.com", "password": "{{password}}"}
+
+### me
+# @name me
+GET {{baseUrl}}/v1/auth/me
+Authorization: Bearer {{access_token}}
+Content-Type: application/json
+
+### Refresh
+# @name refresh
+POST {{baseUrl}}/v1/auth/refresh
+Content-Type: application/json
+
+{"token": "{{refresh_token}}"}
+
+
+### Logout
+# @name logout
+POST {{baseUrl}}/v1/auth/logout
+Content-Type: application/json
+
+{"token": "{{refresh_token}}"}

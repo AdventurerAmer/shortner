@@ -17,25 +17,16 @@ import (
 	"github.com/AdventurerAmer/shortner/internal/tokens"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
-)
-
-// Errors clients see. Login and refresh failures say as little as possible.
-var (
-	ErrEmailTaken          = fmt.Errorf("%w: email already registered", errs.AlreadyExists)
-	ErrInvalidCredentials  = fmt.Errorf("%w: invalid email or password", errs.Unauthenticated)
-	ErrInvalidRefreshToken = fmt.Errorf("%w: invalid refresh token", errs.Unauthenticated)
-	ErrUserNotFound        = fmt.Errorf("user %w", errs.NotFound)
 )
 
 type Config struct {
+	Store ports.AuthRepository
+
 	VerificationTokenManager  *tokens.Manager
 	PasswordResetTokenManager *tokens.Manager
 
 	Signer     *Signer
 	RefreshTTL time.Duration
-
-	UsersRepo ports.AuthRepository
 }
 
 type Service struct {
@@ -47,11 +38,7 @@ func New(cfg Config) *Service {
 	return &Service{Config: cfg}
 }
 
-// NewService returns a Service that keeps users and refresh tokens in pool's
-// database, and signs access tokens with signer.
 func NewService(cfg Config) *Service {
-	// What Login checks a password against when the email isn't registered.
-	// Its password is random, and thrown away.
 	dummy, _ := hashPassword(context.Background(), rand.Text()) // only fails if canceled
 	return &Service{
 		Config:    cfg,
@@ -68,18 +55,17 @@ func (s *Service) Register(ctx context.Context, req ports.RegisterRequest) (port
 	if err != nil {
 		return ports.RegisterResponse{}, fmt.Errorf("hash password: %w", err)
 	}
-	u := &domain.User{
-		Handle:       req.Handle,
-		Email:        req.Email,
+
+	u := domain.User{
+		Handle:       strings.TrimSpace(req.Handle),
+		Email:        strings.TrimSpace(req.Email),
 		PasswordHash: hash,
 	}
-	if err := s.UsersRepo.Create(ctx, u); err != nil {
-		if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.Code == "23505" {
-			return ports.RegisterResponse{}, ErrEmailTaken // unique_violation
-		}
+	if err := s.Store.Create(ctx, &u); err != nil {
 		return ports.RegisterResponse{}, fmt.Errorf("create user: %w", err)
 	}
-	return ports.RegisterResponse{User: domain.NewFrontendUser(u)}, nil
+
+	return ports.RegisterResponse{User: ports.ToUser(&u)}, nil
 }
 
 func (s *Service) Refresh(ctx context.Context, req ports.RefreshRequest) (ports.RefreshResponse, error) {
@@ -88,29 +74,34 @@ func (s *Service) Refresh(ctx context.Context, req ports.RefreshRequest) (ports.
 	}
 
 	var resp ports.RefreshResponse
+
 	fn := func(tctx context.Context) error {
-		old, err := s.UsersRepo.GetRefreshTokenForUpdate(tctx, hashToken(req.Token))
+		old, err := s.Store.GetRefreshTokenForUpdate(tctx, hashToken(req.Token))
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ErrInvalidRefreshToken
+			return ports.ErrInvalidRefreshToken
 		}
 		if err != nil {
 			return fmt.Errorf("get refresh token: %w", err)
 		}
+
 		if old.RevokedAt != nil || !old.ExpiresAt.After(time.Now()) {
-			return ErrInvalidRefreshToken
+			return ports.ErrInvalidRefreshToken
 		}
+
 		if old.RotatedAt != nil {
-			n, err := s.UsersRepo.RevokeFamily(tctx, old.FamilyId)
+			n, err := s.Store.RevokeFamily(tctx, old.FamilyId)
 			if err != nil {
 				return fmt.Errorf("revoke family: %w", err)
 			}
-			slog.WarnContext(tctx, "refresh token reused, family revoked",
-				"user_id", old.UserId, "family_id", old.FamilyId, "revoken", n)
-			return ErrInvalidRefreshToken
+			slog.WarnContext(tctx, "refresh token reused, family revoked", "user_id", old.UserId,
+				"family_id", old.FamilyId, "revoken", n)
+			return ports.ErrInvalidRefreshToken
 		}
-		if err := s.UsersRepo.RotateRefreshToken(tctx, old.Id); err != nil {
+
+		if err := s.Store.RotateRefreshToken(tctx, old.Id); err != nil {
 			return fmt.Errorf("rotate refresh token: %w", err)
 		}
+
 		resp, err = s.issue(tctx, old.UserId, old.FamilyId, &old.Id)
 		if err != nil {
 			return err
@@ -118,7 +109,7 @@ func (s *Service) Refresh(ctx context.Context, req ports.RefreshRequest) (ports.
 		return nil
 	}
 
-	if err := s.UsersRepo.WithTx(ctx, fn); err != nil {
+	if err := s.Store.WithTx(ctx, fn); err != nil {
 		return ports.RefreshResponse{}, fmt.Errorf("translation: %w", err)
 	}
 
@@ -130,20 +121,22 @@ func (s *Service) Login(ctx context.Context, req ports.LoginRequest) (ports.Logi
 		return ports.LoginResponse{}, err
 	}
 
-	u, err := s.UsersRepo.GetByEmail(ctx, strings.TrimSpace(req.Email))
-	if errors.Is(err, pgx.ErrNoRows) {
+	u, err := s.Store.GetByEmail(ctx, strings.TrimSpace(req.Email))
+	if errors.Is(err, errs.NotFound) {
 		verifyPassword(ctx, req.Password, s.dummyHash)
-		return ports.LoginResponse{}, ErrInvalidCredentials
+		return ports.LoginResponse{}, ports.ErrInvalidCredentials
 	}
 	if err != nil {
 		return ports.LoginResponse{}, fmt.Errorf("get user: %w", err)
 	}
+
 	ok, err := verifyPassword(ctx, req.Password, u.PasswordHash)
 	if err != nil {
-		return ports.LoginResponse{}, nil
+		return ports.LoginResponse{}, err
 	}
+
 	if !ok {
-		return ports.LoginResponse{}, ErrInvalidCredentials
+		return ports.LoginResponse{}, ports.ErrInvalidCredentials
 	}
 
 	tokens, err := s.issue(ctx, u.Id, uuid.New(), nil)
@@ -163,30 +156,19 @@ func (s *Service) Logout(ctx context.Context, req ports.LogoutRequest) (ports.Lo
 		return ports.LogoutResponse{}, err
 	}
 
-	if err := s.UsersRepo.RevokeFamilyOf(ctx, hashToken(req.Token)); err != nil {
+	if err := s.Store.RevokeFamilyOf(ctx, hashToken(req.Token)); err != nil {
 		return ports.LogoutResponse{}, fmt.Errorf("revoke family: %w", err)
 	}
-	return ports.LogoutResponse{}, nil
+
+	return ports.LogoutResponse{Message: "logged out"}, nil
 }
 
-// User returns the user with the given ID.
-func (s *Service) User(ctx context.Context, req ports.GetUserRequest) (ports.GetUserResponse, error) {
-	u, err := s.UsersRepo.Get(ctx, req.Id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return ports.GetUserResponse{}, ErrUserNotFound
-	}
+func (s *Service) GetUser(ctx context.Context, req ports.GetUserRequest) (ports.GetUserResponse, error) {
+	u, err := s.Store.Get(ctx, req.Id)
 	if err != nil {
-		return ports.GetUserResponse{}, fmt.Errorf("get user: %w", err)
+		return ports.GetUserResponse{}, err
 	}
-	user := &domain.FrontendUser{
-		Email:      u.Email,
-		Handle:     u.Handle,
-		IsVerified: u.IsVerified,
-		CreatedAt:  u.CreatedAt,
-		UpdatedAt:  u.UpdatedAt,
-		Version:    u.Version,
-	}
-	return ports.GetUserResponse{User: user}, nil
+	return ports.GetUserResponse{User: ports.ToUser(u)}, nil
 }
 
 func (s *Service) issue(ctx context.Context, userId, family uuid.UUID, parent *uuid.UUID) (ports.RefreshResponse, error) {
@@ -196,20 +178,20 @@ func (s *Service) issue(ctx context.Context, userId, family uuid.UUID, parent *u
 		return ports.RefreshResponse{}, err
 	}
 	refresh := newRefreshToken()
-	if err := s.UsersRepo.CreateRefreshToken(ctx, userId, hashToken(refresh), family, parent, now.Add(s.RefreshTTL)); err != nil {
+	if err := s.Store.CreateRefreshToken(ctx, userId, hashToken(refresh), family, parent, now.Add(s.RefreshTTL)); err != nil {
 		return ports.RefreshResponse{}, fmt.Errorf("store refresh token: %w", err)
 	}
 	return ports.RefreshResponse{Access: access, ExpiresIn: s.Signer.ttl, Refresh: refresh}, nil
 }
 
-func (srv *Service) VerifyUser(ctx context.Context, req ports.VerifyUserRequest) (ports.VerifyResponse, error) {
+func (srv *Service) VerifyUser(ctx context.Context, req ports.VerifyRequest) (ports.VerifyResponse, error) {
 	if err := errs.Validate(req); err != nil {
 		return ports.VerifyResponse{}, fmt.Errorf("validation failed: %w", err)
 	}
 
 	ok, token, err := srv.VerificationTokenManager.Check(ctx, req.Token)
 	if err != nil {
-		return ports.VerifyResponse{}, fmt.Errorf("VerificationTokenManager.Check")
+		return ports.VerifyResponse{}, err
 	}
 
 	if !ok {
@@ -217,7 +199,7 @@ func (srv *Service) VerifyUser(ctx context.Context, req ports.VerifyUserRequest)
 	}
 
 	txn := func(tctx context.Context) error {
-		user, err := srv.UsersRepo.Get(tctx, token.UserId)
+		user, err := srv.Store.Get(tctx, token.UserId)
 		if err != nil {
 			return fmt.Errorf("'UsersRepo.GetById' failed: %w", err)
 		}
@@ -225,17 +207,17 @@ func (srv *Service) VerifyUser(ctx context.Context, req ports.VerifyUserRequest)
 		now := time.Now().UTC()
 		user.IsVerified = true
 		user.UpdatedAt = now
-		if err := srv.UsersRepo.Update(tctx, user); err != nil {
-			return fmt.Errorf("'UsersRepo.Update' failed: %w", err)
+		if err := srv.Store.Update(tctx, user); err != nil {
+			return fmt.Errorf("update user: %w", err)
 		}
 
 		if err := srv.VerificationTokenManager.Use(ctx, token); err != nil {
-			return fmt.Errorf("'VerificationTokenManager.Update' failed: %w", err)
+			return fmt.Errorf("use: %w", err)
 		}
 
 		return nil
 	}
-	if err := srv.UsersRepo.WithTx(ctx, txn); err != nil {
+	if err := srv.Store.WithTx(ctx, txn); err != nil {
 		return ports.VerifyResponse{}, fmt.Errorf("transaction failed: %w", err)
 	}
 
@@ -246,12 +228,12 @@ func (srv *Service) VerifyUser(ctx context.Context, req ports.VerifyUserRequest)
 
 func (srv *Service) SendVerification(ctx context.Context, req ports.SendVerificationRequest) (ports.SendVerificationResponse, error) {
 	if err := errs.Validate(req); err != nil {
-		return ports.SendVerificationResponse{}, fmt.Errorf("validation failed: %w", err)
+		return ports.SendVerificationResponse{}, err
 	}
 
-	user, err := srv.UsersRepo.GetByEmail(ctx, req.Email)
+	user, err := srv.Store.GetByEmail(ctx, req.Email)
 	if err != nil {
-		return ports.SendVerificationResponse{}, fmt.Errorf("'UsersRepo.GetByEmail' failed: %w", err)
+		return ports.SendVerificationResponse{}, err
 	}
 
 	if user.IsVerified {
@@ -289,7 +271,7 @@ func (srv *Service) SendVerification(ctx context.Context, req ports.SendVerifica
 
 		return nil
 	}
-	if err := srv.UsersRepo.WithTx(ctx, txn); err != nil {
+	if err := srv.Store.WithTx(ctx, txn); err != nil {
 		return ports.SendVerificationResponse{}, fmt.Errorf("transaction failed: %w", err)
 	}
 
@@ -303,7 +285,7 @@ func (srv *Service) ForgotPassword(ctx context.Context, req ports.ForgotPassword
 		return ports.ForgotPasswordResponse{}, fmt.Errorf("validation failed: %w", err)
 	}
 
-	user, err := srv.UsersRepo.GetByEmail(ctx, req.Email)
+	user, err := srv.Store.GetByEmail(ctx, req.Email)
 	if err != nil {
 		return ports.ForgotPasswordResponse{}, fmt.Errorf("'UsersRepo.GetByEmail' failed: %w", err)
 	}
@@ -339,7 +321,7 @@ func (srv *Service) ForgotPassword(ctx context.Context, req ports.ForgotPassword
 
 		return nil
 	}
-	if err := srv.UsersRepo.WithTx(ctx, txn); err != nil {
+	if err := srv.Store.WithTx(ctx, txn); err != nil {
 		return ports.ForgotPasswordResponse{}, fmt.Errorf("transaction failed: %w", err)
 	}
 
@@ -350,12 +332,12 @@ func (srv *Service) ForgotPassword(ctx context.Context, req ports.ForgotPassword
 
 func (srv *Service) ResetPassword(ctx context.Context, req ports.ResetPasswordRequest) (ports.ResetPasswordResponse, error) {
 	if err := errs.Validate(req); err != nil {
-		return ports.ResetPasswordResponse{}, fmt.Errorf("validation failed: %w", err)
+		return ports.ResetPasswordResponse{}, err
 	}
 
 	ok, token, err := srv.PasswordResetTokenManager.Check(ctx, req.Token)
 	if err != nil {
-		return ports.ResetPasswordResponse{}, fmt.Errorf("'PasswordResetTokenManager.Check' failed: %w", err)
+		return ports.ResetPasswordResponse{}, fmt.Errorf("check: %w", err)
 	}
 
 	if !ok {
@@ -368,7 +350,7 @@ func (srv *Service) ResetPassword(ctx context.Context, req ports.ResetPasswordRe
 	}
 
 	txn := func(tctx context.Context) error {
-		user, err := srv.UsersRepo.Get(tctx, token.UserId)
+		user, err := srv.Store.Get(tctx, token.UserId)
 		if err != nil {
 			return fmt.Errorf("'UsersRepo.GetById' failed: %w", err)
 		}
@@ -376,18 +358,18 @@ func (srv *Service) ResetPassword(ctx context.Context, req ports.ResetPasswordRe
 		now := time.Now().UTC()
 		user.PasswordHash = passwordHash
 		user.UpdatedAt = now
-		if err := srv.UsersRepo.Update(tctx, user); err != nil {
-			return fmt.Errorf("'UsersRepo.Update' failed: %w", err)
+		if err := srv.Store.Update(tctx, user); err != nil {
+			return fmt.Errorf("update user: %w", err)
 		}
 
 		if err := srv.PasswordResetTokenManager.Use(ctx, token); err != nil {
-			return fmt.Errorf("'PasswordResetTokenManager.Invalidate' failed: %w", err)
+			return fmt.Errorf("use: %w", err)
 		}
 
 		return nil
 	}
 
-	if err := srv.UsersRepo.WithTx(ctx, txn); err != nil {
+	if err := srv.Store.WithTx(ctx, txn); err != nil {
 		return ports.ResetPasswordResponse{}, fmt.Errorf("transaction failed: %w", err)
 	}
 
@@ -398,17 +380,17 @@ func (srv *Service) ResetPassword(ctx context.Context, req ports.ResetPasswordRe
 
 func (srv *Service) ChangePassword(ctx context.Context, req ports.ChangePasswordRequest) (ports.ChangePasswordResponse, error) {
 	if err := errs.Validate(req); err != nil {
-		return ports.ChangePasswordResponse{}, fmt.Errorf("validation failed: %w", err)
+		return ports.ChangePasswordResponse{}, err
 	}
 
-	user, err := srv.UsersRepo.Get(ctx, req.UserId)
+	user, err := srv.Store.Get(ctx, req.UserId)
 	if err != nil {
-		return ports.ChangePasswordResponse{}, fmt.Errorf("'UsersRepo.GetById' failed: %w", err)
+		return ports.ChangePasswordResponse{}, fmt.Errorf("get user: %w", err)
 	}
 
 	ok, err := verifyPassword(ctx, req.CurrentPassword, user.PasswordHash)
 	if err != nil {
-		return ports.ChangePasswordResponse{}, fmt.Errorf("'PasswordManager.Verify' failed: %w", err)
+		return ports.ChangePasswordResponse{}, err
 	}
 	if !ok {
 		return ports.ChangePasswordResponse{}, fmt.Errorf("%w: current password isn't correct", errs.FailedPrecondition)
@@ -416,13 +398,13 @@ func (srv *Service) ChangePassword(ctx context.Context, req ports.ChangePassword
 
 	hash, err := hashPassword(ctx, req.NewPassword)
 	if err != nil {
-		return ports.ChangePasswordResponse{}, fmt.Errorf("'PasswordManager.Hash' failed: %w", err)
+		return ports.ChangePasswordResponse{}, err
 	}
 
 	user.PasswordHash = hash
 	user.UpdatedAt = time.Now().UTC()
-	if err := srv.UsersRepo.Update(ctx, user); err != nil {
-		return ports.ChangePasswordResponse{}, fmt.Errorf("'UsersRepo.Update' failed: %w", err)
+	if err := srv.Store.Update(ctx, user); err != nil {
+		return ports.ChangePasswordResponse{}, fmt.Errorf("update user: %w", err)
 	}
 
 	return ports.ChangePasswordResponse{

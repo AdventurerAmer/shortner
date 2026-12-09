@@ -7,7 +7,6 @@ AUTH_MIGRATIONS_PATH := ./internal/db/auth/migrations
 export AUTH_MIGRATIONS_PATH
 
 # migrations
-
 PHONY: auth-migrate-create auth-migrate-up auth-migrate-down
 
 auth-migrate-create:
@@ -67,15 +66,13 @@ run-email:
 PHONY: up down downv
 
 up:
-	@docker compose up -d --build --wait
+	@docker compose up --build -d --wait
 
 down:
-	@docker-compose down
-
-downv:
 	@docker-compose down -v
 
 # infrastructure
+
 PHONY: auth-exec
 auth-exec:
 	@docker-compose exec postgres psql -U auth -d auth -c "$(QUERY)"

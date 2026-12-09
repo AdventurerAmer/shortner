@@ -2,19 +2,68 @@ package ports
 
 import (
 	"context"
+	"fmt"
 	"time"
 
+	"github.com/AdventurerAmer/shortner/errs"
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
 	"github.com/google/uuid"
 )
 
+var (
+	ErrEmailTaken   = fmt.Errorf("email %w", errs.AlreadyExists)
+	ErrUserNotFound = fmt.Errorf("user %w", errs.NotFound)
+
+	ErrRefreshTokenNotFound = fmt.Errorf("refresh token %w", errs.NotFound)
+	ErrInvalidCredentials   = fmt.Errorf("%w: invalid email or password", errs.Unauthenticated)
+	ErrInvalidRefreshToken  = fmt.Errorf("%w: invalid refresh token", errs.Unauthenticated)
+)
+
+type User struct {
+	Handle     string    `json:"handle"`
+	Email      string    `json:"email"`
+	IsVerified bool      `json:"isVerified"`
+	CreatedAt  time.Time `json:"createdAt"`
+	UpdatedAt  time.Time `json:"updatedAt"`
+	Version    int       `json:"version"`
+}
+
+func ToUser(u *domain.User) *User {
+	return &User{
+		Handle:     u.Handle,
+		Email:      u.Email,
+		IsVerified: u.IsVerified,
+		CreatedAt:  u.CreatedAt,
+		UpdatedAt:  u.UpdatedAt,
+		Version:    u.Version,
+	}
+}
+
+type AuthRepository interface {
+	Create(ctx context.Context, user *domain.User) error
+	Get(ctx context.Context, id uuid.UUID) (*domain.User, error)
+	GetByEmail(ctx context.Context, email string) (*domain.User, error)
+	Update(ctx context.Context, user *domain.User) error
+	Delete(ctx context.Context, id uuid.UUID) error
+
+	CreateRefreshToken(ctx context.Context, userId uuid.UUID, tokenHash []byte, familyId uuid.UUID, parentId *uuid.UUID, expiresAt time.Time) error
+	GetRefreshTokenForUpdate(ctx context.Context, tokenHash []byte) (*domain.RefreshToken, error)
+	RevokeFamily(ctx context.Context, familyId uuid.UUID) (int64, error)
+	RotateRefreshToken(ctx context.Context, id uuid.UUID) error
+	RevokeFamilyOf(ctx context.Context, tokenHash []byte) error
+	WithTx(ctx context.Context, fn func(tctx context.Context) error) error
+}
+
 type AuthService interface {
 	Register(ctx context.Context, req RegisterRequest) (RegisterResponse, error)
+
 	Login(ctx context.Context, req LoginRequest) (LoginResponse, error)
+	Logout(ctx context.Context, req LogoutRequest) (LogoutResponse, error)
 	Refresh(ctx context.Context, req RefreshRequest) (RefreshResponse, error)
 
+	GetUser(ctx context.Context, req GetUserRequest) (GetUserResponse, error)
 	SendVerification(ctx context.Context, req SendVerificationRequest) (SendVerificationResponse, error)
-	VerifyUser(ctx context.Context, req VerifyUserRequest) (VerifyResponse, error)
+	VerifyUser(ctx context.Context, req VerifyRequest) (VerifyResponse, error)
 	ForgotPassword(ctx context.Context, req ForgotPasswordRequest) (ForgotPasswordResponse, error)
 	ResetPassword(ctx context.Context, req ResetPasswordRequest) (ResetPasswordResponse, error)
 	ChangePassword(ctx context.Context, req ChangePasswordRequest) (ChangePasswordResponse, error)
@@ -27,7 +76,7 @@ type RegisterRequest struct {
 }
 
 type RegisterResponse struct {
-	User *domain.FrontendUser `json:"user"`
+	User *User `json:"user"`
 }
 
 type LoginRequest struct {
@@ -46,6 +95,7 @@ type LogoutRequest struct {
 }
 
 type LogoutResponse struct {
+	Message string `json:"message"`
 }
 
 type RefreshRequest struct {
@@ -58,15 +108,15 @@ type RefreshResponse struct {
 	Refresh   string        `json:"refresh"`
 }
 
-type VerifyTokenRequest struct {
-	Token string `json:"token" validate:"required"`
+type GetUserRequest struct {
+	Id uuid.UUID
 }
 
-type VerifyTokenResponse struct {
-	UserId string `json:"userId"`
+type GetUserResponse struct {
+	User *User `json:"user"`
 }
 
-type VerifyUserRequest struct {
+type VerifyRequest struct {
 	Token string `json:"token" form:"token" validate:"required,len=43"`
 }
 

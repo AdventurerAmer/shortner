@@ -4,25 +4,17 @@ app:
   version: 0.1.1
 
 services:
-  shortening:
-    name: shortening
+  auth:
     port: 3030
-  
-  redirecting:
-    name: redirecting
+
+  shortening:
     port: 3031
   
-  analytics:
-    name: analytics
+  redirecting:
     port: 3032
   
-  users:
-    name: users
+  analytics:
     port: 3033
-  
-  auth:
-    name: auth
-    port: 3034
 
 workers:
   clicks:

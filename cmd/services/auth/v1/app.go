@@ -78,7 +78,7 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 	authServiceCfg := auth.Config{
 		Signer:     auth.NewSigner(authKey, 15*time.Minute),
 		RefreshTTL: 30 * 24 * time.Hour,
-		UsersRepo:  authRepo,
+		Store:      authRepo,
 		VerificationTokenManager: tokens.NewManager(
 			tokens.NewHMAC(cfg.Tokens.UserVerification.Secret),
 			tokensrepo, domain.TokenTypeVerification, cfg.Tokens.UserVerification.ExpiresAfter),
@@ -117,13 +117,25 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 
 	mux := http.NewServeMux()
 
-	mux.Handle("POST /api/v1/auth/register", web.Handler(handlers.register))
-	mux.Handle("POST /api/v1/auth/login", web.Handler(handlers.login))
+	mux.Handle("POST /v1/auth/register", web.Handler(handlers.register))
+	mux.Handle("POST /v1/auth/login", web.Handler(handlers.login))
+	mux.Handle("POST /v1/auth/logout", web.Handler(handlers.logout))
+	mux.Handle("POST /v1/auth/refresh", web.Handler(handlers.refresh))
 
-	mux.Handle("POST /api/v1/auth/verify", web.Handler(handlers.sendVerification))
-	mux.Handle("GET /api/v1/auth/verify", web.Handler(handlers.verify))
+	mux.Handle("GET /v1/auth/me", web.Chain(
+		web.Handler(handlers.me),
+		web.Trace(),
+		web.Measure(),
+		web.Logging(),
+		web.Recover(cfg.Env),
+		web.Timeout(cfg.Services.Auth.DefaultTimeout),
+		middlewares.Authed(auth.NewVerifier(authPupKey)),
+	))
 
-	mux.Handle("POST /api/v1/auth/change-password", web.Chain(
+	mux.Handle("POST /v1/auth/verify", web.Handler(handlers.sendVerification))
+	mux.Handle("GET /v1/auth/verify", web.Handler(handlers.verify))
+
+	mux.Handle("POST /v1/auth/change-password", web.Chain(
 		web.Handler(handlers.changePassword),
 		web.Trace(),
 		web.Measure(),
@@ -132,8 +144,8 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 		web.Timeout(cfg.Services.Auth.DefaultTimeout),
 		middlewares.Authed(auth.NewVerifier(authPupKey)),
 	))
-	mux.Handle("POST /api/v1/auth/forgot-password", web.Handler(handlers.forgotPassword))
-	mux.Handle("POST /api/v1/auth/reset-password", web.Handler(handlers.resetPassword))
+	mux.Handle("POST /v1/auth/forgot-password", web.Handler(handlers.forgotPassword))
+	mux.Handle("POST /v1/auth/reset-password", web.Handler(handlers.resetPassword))
 
 	app := web.New(&cfg.Services.Auth, cfg, logger)
 	if err := app.Run(mux, readiness); err != nil {
