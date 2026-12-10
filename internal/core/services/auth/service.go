@@ -378,40 +378,6 @@ func (srv *Service) ResetPassword(ctx context.Context, req ports.ResetPasswordRe
 	}, nil
 }
 
-func (srv *Service) ChangePassword(ctx context.Context, req ports.ChangePasswordRequest) (ports.ChangePasswordResponse, error) {
-	if err := errs.Validate(req); err != nil {
-		return ports.ChangePasswordResponse{}, err
-	}
-
-	user, err := srv.Store.Get(ctx, req.UserId)
-	if err != nil {
-		return ports.ChangePasswordResponse{}, fmt.Errorf("get user: %w", err)
-	}
-
-	ok, err := verifyPassword(ctx, req.CurrentPassword, user.PasswordHash)
-	if err != nil {
-		return ports.ChangePasswordResponse{}, err
-	}
-	if !ok {
-		return ports.ChangePasswordResponse{}, fmt.Errorf("%w: current password isn't correct", errs.FailedPrecondition)
-	}
-
-	hash, err := hashPassword(ctx, req.NewPassword)
-	if err != nil {
-		return ports.ChangePasswordResponse{}, err
-	}
-
-	user.PasswordHash = hash
-	user.UpdatedAt = time.Now().UTC()
-	if err := srv.Store.Update(ctx, user); err != nil {
-		return ports.ChangePasswordResponse{}, fmt.Errorf("update user: %w", err)
-	}
-
-	return ports.ChangePasswordResponse{
-		Message: "Password was changed successfully",
-	}, nil
-}
-
 func newRefreshToken() string {
 	b := make([]byte, 32)
 	rand.Read(b)

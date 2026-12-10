@@ -4,17 +4,17 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/AdventurerAmer/shortner/config"
-	"github.com/AdventurerAmer/shortner/health"
 	"github.com/AdventurerAmer/shortner/infra"
 	"github.com/AdventurerAmer/shortner/internal/apps/web"
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
 	"github.com/AdventurerAmer/shortner/internal/core/services/auth"
 	authdb "github.com/AdventurerAmer/shortner/internal/db/auth"
-	"github.com/AdventurerAmer/shortner/internal/middlewares"
 	"github.com/AdventurerAmer/shortner/internal/postgres"
 	"github.com/AdventurerAmer/shortner/internal/repos/authrepo"
 	"github.com/AdventurerAmer/shortner/internal/repos/tokensrepo"
@@ -30,8 +30,7 @@ func Run() int {
 		return 1
 	}
 
-	serviceCfg := &cfg.Services.Auth
-	logger := cfg.NewLogger().With(slog.String("service", serviceCfg.Name))
+	logger := cfg.NewLogger().With(slog.String("service", "auth"))
 	if err := run(cfg, logger); err != nil {
 		logger.Error("failed to run", "error", err)
 		return 1
@@ -41,6 +40,9 @@ func Run() int {
 }
 
 func run(cfg *config.Config, logger *logging.Logger) error {
+	sigCtx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer cancel()
+
 	var (
 		postgresCtx infra.Postgres
 		redisCtx    infra.Redis
@@ -53,7 +55,7 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 	inf.BindRedis(cfg.Infra.Redis, &redisCtx)
 	inf.BindPostgres(cfg.Infra.Postgres, &postgresCtx)
 
-	if err := inf.Start(context.Background()); err != nil {
+	if err := inf.Start(sigCtx); err != nil {
 		return fmt.Errorf("infra: %w", err)
 	}
 	defer inf.Shutdown(context.Background())
@@ -88,69 +90,29 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 	}
 	authService := auth.New(authServiceCfg)
 
-	readiness := func(ctx context.Context, checks health.Checks) error {
-		if err := postgresCtx.Pool.Ping(ctx); err != nil {
-			checks["postgres"] = err.Error()
-			return fmt.Errorf("'postgresCtx.Database.PingContext' failed: %w", err)
-		}
+	h := newHandlers(authService)
 
-		checks["postgres"] = "up"
+	srv := web.New(logger)
+	srv.AddCheck("postgres", postgresCtx.Pool.Ping)
 
-		if _, err := redisCtx.Client.Ping(ctx).Result(); err != nil {
-			checks["redis"] = err.Error()
-			return fmt.Errorf("'redisCtx.Client.Ping' failed: %w", err)
-		}
+	srv.Use(web.Logging())
+	srv.Use(web.Recover(cfg.Env))
+	srv.Use(web.Timeout(2 * time.Second))
 
-		checks["redis"] = "up"
+	authed := web.Authed(auth.NewVerifier(authPupKey))
 
-		if err := infra.PingKafka(ctx, cfg.Infra.Kafka); err != nil {
-			checks["kafka"] = err.Error()
-			return fmt.Errorf("'infra.PingKafka' failed: %w", err)
-		}
+	srv.Handle("POST /v1/auth/register", h.register)
+	srv.Handle("POST /v1/auth/login", h.login)
+	srv.Handle("POST /v1/auth/logout", h.logout)
+	srv.Handle("POST /v1/auth/refresh", h.refresh)
 
-		checks["kafka"] = "up"
+	srv.Handle("GET /v1/auth/me", h.me, authed)
 
-		return nil
-	}
+	srv.Handle("POST /v1/auth/verify", h.sendVerification)
+	srv.Handle("GET /v1/auth/verify", h.verify)
 
-	handlers := newHandlers(authService)
+	srv.Handle("POST /v1/auth/forgot-password", h.forgotPassword)
+	srv.Handle("POST /v1/auth/reset-password", h.resetPassword)
 
-	mux := http.NewServeMux()
-
-	mux.Handle("POST /v1/auth/register", web.Handler(handlers.register))
-	mux.Handle("POST /v1/auth/login", web.Handler(handlers.login))
-	mux.Handle("POST /v1/auth/logout", web.Handler(handlers.logout))
-	mux.Handle("POST /v1/auth/refresh", web.Handler(handlers.refresh))
-
-	mux.Handle("GET /v1/auth/me", web.Chain(
-		web.Handler(handlers.me),
-		web.Trace(),
-		web.Measure(),
-		web.Logging(),
-		web.Recover(cfg.Env),
-		web.Timeout(cfg.Services.Auth.DefaultTimeout),
-		middlewares.Authed(auth.NewVerifier(authPupKey)),
-	))
-
-	mux.Handle("POST /v1/auth/verify", web.Handler(handlers.sendVerification))
-	mux.Handle("GET /v1/auth/verify", web.Handler(handlers.verify))
-
-	mux.Handle("POST /v1/auth/change-password", web.Chain(
-		web.Handler(handlers.changePassword),
-		web.Trace(),
-		web.Measure(),
-		web.Logging(),
-		web.Recover(cfg.Env),
-		web.Timeout(cfg.Services.Auth.DefaultTimeout),
-		middlewares.Authed(auth.NewVerifier(authPupKey)),
-	))
-	mux.Handle("POST /v1/auth/forgot-password", web.Handler(handlers.forgotPassword))
-	mux.Handle("POST /v1/auth/reset-password", web.Handler(handlers.resetPassword))
-
-	app := web.New(&cfg.Services.Auth, cfg, logger)
-	if err := app.Run(mux, readiness); err != nil {
-		return err
-	}
-
-	return nil
+	return srv.Run(sigCtx, ":3031", 10*time.Second)
 }

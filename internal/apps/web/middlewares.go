@@ -6,9 +6,13 @@ import (
 	"log/slog"
 	"net/http"
 	"runtime/debug"
+	"strings"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/AdventurerAmer/shortner/config"
+	"github.com/AdventurerAmer/shortner/internal/core/services/auth"
 	"github.com/AdventurerAmer/shortner/logging"
 	"github.com/AdventurerAmer/shortner/telemetry"
 	"go.opentelemetry.io/otel"
@@ -19,15 +23,15 @@ import (
 	semconv "go.opentelemetry.io/otel/semconv/v1.24.0"
 )
 
-type responseWriter struct {
-	http.ResponseWriter
-	statusCode int
+type Handler func(w http.ResponseWriter, r *http.Request) error
+
+func (f Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if err := f(w, r); err != nil {
+		WriteError(err, w, r)
+	}
 }
 
-func (rw *responseWriter) WriteHeader(code int) {
-	rw.statusCode = code
-	rw.ResponseWriter.WriteHeader(code)
-}
+type Middleware func(next http.Handler) http.Handler
 
 func Trace() Middleware {
 	return func(next http.Handler) http.Handler {
@@ -99,22 +103,17 @@ func Recover(env config.Env) Middleware {
 					logger := logging.Get(r.Context())
 
 					err := fmt.Errorf("%+v", rec)
-
 					if env == config.EnvProduction {
 						logger.Error("recovered from panic", "error", err)
 					} else {
 						stackTrace := string(debug.Stack())
 						logger.Error("recovered from panic", "error", err, "stack-trace", stackTrace)
 					}
-					traceId := telemetry.GetTraceId(r.Context()).String()
-					resp := newErrorResponse(err, traceId)
-					status := errToStatus(err)
 
-					if err := WriteJSON(resp, status, w); err != nil {
-						logger.Error("failed to write resposne to client", "error", err)
-					}
+					WriteError(err, w, r)
 				}
 			}()
+
 			next.ServeHTTP(w, r)
 		})
 	}
@@ -123,11 +122,23 @@ func Recover(env config.Env) Middleware {
 func Timeout(timeout time.Duration) Middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+
 			dctx, cancel := context.WithTimeout(r.Context(), timeout)
 			defer cancel()
+
 			next.ServeHTTP(w, r.WithContext(dctx))
 		})
 	}
+}
+
+type responseWriter struct {
+	http.ResponseWriter
+	statusCode int
+}
+
+func (rw *responseWriter) WriteHeader(code int) {
+	rw.statusCode = code
+	rw.ResponseWriter.WriteHeader(code)
 }
 
 func Logging() Middleware {
@@ -152,6 +163,37 @@ func Logging() Middleware {
 				"status", http.StatusText(rw.statusCode),
 				"latency", latency,
 			)
+		})
+	}
+}
+
+type userIdCtxKey struct{}
+
+func UserId(ctx context.Context) uuid.UUID {
+	userId, _ := ctx.Value(userIdCtxKey{}).(uuid.UUID)
+	return userId
+}
+
+func Authed(verifier *auth.Verifier) Middleware {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			prefix := "Bearer "
+			authHeader := r.Header.Get("Authorization")
+			if authHeader == "" || !strings.HasPrefix(authHeader, prefix) {
+				WriteJSON(map[string]any{"message": "invalid authorization header"}, http.StatusUnauthorized, w)
+				return
+			}
+			tokenStr := strings.TrimPrefix(authHeader, prefix)
+
+			user, err := verifier.Verify(tokenStr)
+			if err != nil {
+				WriteJSON(map[string]any{"message": "invalid or expired token"}, http.StatusUnauthorized, w)
+				return
+			}
+
+			dctx := context.WithValue(r.Context(), userIdCtxKey{}, user.Id)
+
+			next.ServeHTTP(w, r.WithContext(dctx))
 		})
 	}
 }

@@ -30,5 +30,6 @@ func (h *handlers) getAnalytic(w http.ResponseWriter, r *http.Request) error {
 		return fmt.Errorf("'service.Get' failed: %w", err)
 	}
 
-	return web.WriteJSON(resp, http.StatusOK, w)
+	web.WriteJSON(resp, http.StatusOK, w)
+	return nil
 }

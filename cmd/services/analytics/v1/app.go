@@ -2,12 +2,13 @@ package v1
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
-	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
 
 	"github.com/AdventurerAmer/shortner/config"
-	"github.com/AdventurerAmer/shortner/health"
 	"github.com/AdventurerAmer/shortner/infra"
 	"github.com/AdventurerAmer/shortner/internal/apps/web"
 	"github.com/AdventurerAmer/shortner/internal/caches"
@@ -24,70 +25,55 @@ func Run() int {
 		return 1
 	}
 
-	serviceCfg := &cfg.Services.Analytics
-	logger := cfg.NewLogger().With(slog.String("service", serviceCfg.Name))
+	logger := cfg.NewLogger().With(slog.String("service", "analytics"))
+
+	if err := run(cfg, logger); err != nil {
+		logger.Error("run failed", "error", err)
+		return 1
+	}
+	return 0
+}
+
+func run(cfg *config.Config, logger *logging.Logger) error {
+	sigCtx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer cancel()
 
 	var (
-		redisCtx      infra.Redis
 		clickHouseCtx infra.ClickHouse
+		redisCtx      infra.Redis
 	)
 
 	inf, err := infra.New()
 	if err != nil {
-		logger.Error("'infra.New()' failed", "error", err)
-		return 1
+		return err
 	}
-	inf.BindRedis(cfg.Infra.Redis, &redisCtx)
-	inf.BindClickHouse(cfg.Infra.ClickHouse, &clickHouseCtx)
 
-	if err := inf.Start(context.Background()); err != nil {
-		logger.Error("infrastructure connection failed", "error", err)
-		return 1
+	inf.BindClickHouse(cfg.Infra.ClickHouse, &clickHouseCtx)
+	inf.BindRedis(cfg.Infra.Redis, &redisCtx)
+
+	if err := inf.Start(sigCtx); err != nil {
+		return err
 	}
 	defer inf.Shutdown(context.Background())
 
 	redisCache := caches.NewRedis(redisCtx.Client)
 
 	ttl := cfg.Constants.AnalyticClicksCacheTTL
-	analyticClicksRepo := analyticsrepo.NewClickHouse(cfg.Infra.ClickHouse.Database, clickHouseCtx.Conn, redisCache, ttl)
+	analyticClicksRepo := analyticsrepo.NewClickHouse(
+		cfg.Infra.ClickHouse.Database, clickHouseCtx.Conn, redisCache, ttl)
 
-	analyticsCfg := analytics.Config{
-		AnalyticClicksRepo: analyticClicksRepo,
-	}
+	analyticsCfg := analytics.Config{AnalyticClicksRepo: analyticClicksRepo}
 	service := analytics.New(analyticsCfg)
 
-	readiness := func(ctx context.Context, checks health.Checks) error {
-		if err := clickHouseCtx.Conn.Ping(ctx); err != nil {
-			checks["clickhouse"] = err.Error()
-			return fmt.Errorf("'clickHouseCtx.Conn.Ping' failed: %w", err)
-		}
-		checks["clickhouse"] = "up"
+	srv := web.New(logger)
+	srv.AddCheck("clickhouse", clickHouseCtx.Conn.Ping)
 
-		if _, err := redisCtx.Client.Ping(ctx).Result(); err != nil {
-			checks["redis"] = err.Error()
-			return fmt.Errorf("'redisCtx.Client.Ping' failed: %w", err)
-		}
-
-		checks["redis"] = "up"
-
-		return nil
-	}
-
-	mux := &http.ServeMux{}
+	srv.Use(web.Logging())
+	srv.Use(web.Recover(cfg.Env))
+	srv.Use(web.Timeout(2 * time.Second))
 
 	h := newHandlers(service)
-	mux.Handle("GET /v1/analytics/{alias}", web.Chain(web.Handler(h.getAnalytic),
-		web.Trace(),
-		web.Measure(),
-		web.Logging(),
-		web.Recover(cfg.Env),
-		web.Timeout(serviceCfg.DefaultTimeout)))
+	srv.Handle("GET /v1/analytics/{alias}", h.getAnalytic)
 
-	app := web.New(serviceCfg, cfg, logger)
-	if err := app.Run(mux, readiness); err != nil {
-		logger.Error("'app.Run' failed", "error", err)
-		return 1
-	}
-
-	return 0
+	return srv.Run(sigCtx, ":3034", 10*time.Second)
 }

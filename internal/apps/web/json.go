@@ -6,14 +6,11 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+
+	"github.com/AdventurerAmer/shortner/telemetry"
 )
 
-type Context struct {
-	Request        *http.Request
-	ResponseWriter http.ResponseWriter
-}
-
-func BindJSON(r *http.Request, v any) error {
+func ReadJSON(r *http.Request, v any) error {
 	contentType := r.Header.Get("Content-Type")
 	if contentType != "application/json" {
 		return newUnsupportedContentType(contentType)
@@ -54,4 +51,16 @@ func BindJSON(r *http.Request, v any) error {
 	}
 
 	return nil
+}
+
+func WriteJSON(resp any, status int, w http.ResponseWriter) {
+	w.Header().Add("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(resp)
+}
+
+func WriteError(err error, w http.ResponseWriter, r *http.Request) {
+	status := errToStatus(err)
+	resp := newErrorResponse(err, telemetry.GetTraceId(r.Context()).String())
+	WriteJSON(resp, status, w)
 }

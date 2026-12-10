@@ -2,13 +2,14 @@ package v1
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
-	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
 
 	"github.com/AdventurerAmer/shortner/async/goorch"
 	"github.com/AdventurerAmer/shortner/config"
-	"github.com/AdventurerAmer/shortner/health"
 	"github.com/AdventurerAmer/shortner/infra"
 	"github.com/AdventurerAmer/shortner/internal/apps/web"
 	"github.com/AdventurerAmer/shortner/internal/brokers"
@@ -28,8 +29,19 @@ func Run() int {
 		return 1
 	}
 
-	serviceCfg := &cfg.Services.Redirecting
-	logger := cfg.NewLogger().With(slog.String("service", serviceCfg.Name))
+	logger := cfg.NewLogger().With(slog.String("service", "redirecting"))
+
+	if err := run(cfg, logger); err != nil {
+		logger.Error("run failed", "error", err)
+		return 1
+	}
+
+	return 0
+}
+
+func run(cfg *config.Config, logger *logging.Logger) error {
+	sigCtx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer cancel()
 
 	var (
 		redisCtx     infra.Redis
@@ -38,15 +50,13 @@ func Run() int {
 
 	inf, err := infra.New()
 	if err != nil {
-		logger.Error("'infra.New()' failed", "error", err)
-		return 1
+		return err
 	}
 	inf.BindRedis(cfg.Infra.Redis, &redisCtx)
 	inf.BindCassandra(cfg.Infra.Cassandra, &cassandraCtx)
 
-	if err := inf.Start(context.Background()); err != nil {
-		logger.Error("infrastructure connection failed", "error", err)
-		return 1
+	if err := inf.Start(sigCtx); err != nil {
+		return err
 	}
 	defer inf.Shutdown(context.Background())
 
@@ -57,9 +67,7 @@ func Run() int {
 		cfg.Infra.Cassandra.Keyspace,
 		redisCache)
 
-	redirectingCfg := redirecting.Config{
-		URLMappingRepo: URLMappingRepo,
-	}
+	redirectingCfg := redirecting.Config{URLMappingRepo: URLMappingRepo}
 	service := redirecting.New(redirectingCfg)
 
 	orch := goorch.New(context.Background())
@@ -78,49 +86,19 @@ func Run() int {
 	eventProducer, err := ports.NewEventProducer(producer, orch)
 	if err != nil {
 		logger.Error("create event producer failed", "error", err)
-		return 1
-	}
-
-	readiness := func(ctx context.Context, checks health.Checks) error {
-		if err := cassandraCtx.Ping(ctx); err != nil {
-			checks["cassandra"] = err.Error()
-			return fmt.Errorf("'cassandraCtx.Ping' failed: %w", err)
-		}
-
-		checks["cassandra"] = "up"
-
-		if _, err := redisCtx.Client.Ping(ctx).Result(); err != nil {
-			checks["redis"] = err.Error()
-			return fmt.Errorf("'redisCtx.Client.Ping' failed: %w", err)
-		}
-
-		checks["redis"] = "up"
-
-		if err := infra.PingKafka(ctx, cfg.Infra.Kafka); err != nil {
-			checks["kafka"] = err.Error()
-			return fmt.Errorf("'infra.PingKafka' failed: %w", err)
-		}
-
-		checks["kafka"] = "up"
-
-		return nil
+		return err
 	}
 
 	handlers := newHandlers(service, eventProducer)
 
-	mux := http.NewServeMux()
-	mux.Handle("GET /api/v1/redirect/{alias}", web.Chain(
-		web.Handler(handlers.redirect),
-		web.Trace(),
-		web.Measure(),
-		web.Recover(cfg.Env),
-		web.Timeout(serviceCfg.DefaultTimeout)))
+	srv := web.New(logger)
+	srv.AddCheck("cassandra", cassandraCtx.Ping)
 
-	app := web.New(serviceCfg, cfg, logger)
-	if err := app.Run(mux, readiness); err != nil {
-		logger.Error("'app.Run' failed", "error", err)
-		return 1
-	}
+	srv.Use(web.Logging())
+	srv.Use(web.Recover(cfg.Env))
+	srv.Use(web.Timeout(2 * time.Second))
 
-	return 0
+	srv.Handle("GET /v1/redirect/{alias}", handlers.redirect)
+
+	return srv.Run(sigCtx, ":3032", 10*time.Second)
 }

@@ -6,7 +6,6 @@ import (
 
 	"github.com/AdventurerAmer/shortner/internal/apps/web"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
-	"github.com/AdventurerAmer/shortner/internal/middlewares"
 	"github.com/AdventurerAmer/shortner/telemetry"
 )
 
@@ -25,7 +24,7 @@ func (h *handlers) register(w http.ResponseWriter, r *http.Request) error {
 	defer span.End()
 
 	var req ports.RegisterRequest
-	if err := web.BindJSON(r, &req); err != nil {
+	if err := web.ReadJSON(r, &req); err != nil {
 		return err
 	}
 
@@ -34,7 +33,8 @@ func (h *handlers) register(w http.ResponseWriter, r *http.Request) error {
 		return fmt.Errorf("'service.Register' failed: %w", err)
 	}
 
-	return web.WriteJSON(resp, http.StatusOK, w)
+	web.WriteJSON(resp, http.StatusOK, w)
+	return nil
 }
 
 func (h *handlers) login(w http.ResponseWriter, r *http.Request) error {
@@ -42,7 +42,7 @@ func (h *handlers) login(w http.ResponseWriter, r *http.Request) error {
 	defer span.End()
 
 	var req ports.LoginRequest
-	if err := web.BindJSON(r, &req); err != nil {
+	if err := web.ReadJSON(r, &req); err != nil {
 		return err
 	}
 
@@ -51,7 +51,8 @@ func (h *handlers) login(w http.ResponseWriter, r *http.Request) error {
 		return fmt.Errorf("'service.Login' failed: %w", err)
 	}
 
-	return web.WriteJSON(resp, http.StatusOK, w)
+	web.WriteJSON(resp, http.StatusOK, w)
+	return nil
 }
 
 func (h *handlers) logout(w http.ResponseWriter, r *http.Request) error {
@@ -59,7 +60,7 @@ func (h *handlers) logout(w http.ResponseWriter, r *http.Request) error {
 	defer span.End()
 
 	var req ports.LogoutRequest
-	if err := web.BindJSON(r, &req); err != nil {
+	if err := web.ReadJSON(r, &req); err != nil {
 		return err
 	}
 
@@ -68,7 +69,8 @@ func (h *handlers) logout(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return web.WriteJSON(resp, http.StatusOK, w)
+	web.WriteJSON(resp, http.StatusOK, w)
+	return nil
 }
 
 func (h *handlers) refresh(w http.ResponseWriter, r *http.Request) error {
@@ -76,7 +78,7 @@ func (h *handlers) refresh(w http.ResponseWriter, r *http.Request) error {
 	defer span.End()
 
 	var req ports.RefreshRequest
-	if err := web.BindJSON(r, &req); err != nil {
+	if err := web.ReadJSON(r, &req); err != nil {
 		return err
 	}
 
@@ -85,20 +87,22 @@ func (h *handlers) refresh(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return web.WriteJSON(resp, http.StatusOK, w)
+	web.WriteJSON(resp, http.StatusOK, w)
+	return nil
 }
 
 func (h *handlers) me(w http.ResponseWriter, r *http.Request) error {
 	dctx, span := telemetry.NewSpan(r.Context(), "handler: me")
 	defer span.End()
 
-	req := ports.GetUserRequest{Id: middlewares.UserIdFromContext(r.Context())}
+	req := ports.GetUserRequest{Id: web.UserId(r.Context())}
 	resp, err := h.service.GetUser(dctx, req)
 	if err != nil {
 		return err
 	}
 
-	return web.WriteJSON(resp, http.StatusOK, w)
+	web.WriteJSON(resp, http.StatusOK, w)
+	return nil
 }
 
 func (h *handlers) sendVerification(w http.ResponseWriter, r *http.Request) error {
@@ -106,7 +110,7 @@ func (h *handlers) sendVerification(w http.ResponseWriter, r *http.Request) erro
 	defer span.End()
 
 	var req ports.SendVerificationRequest
-	if err := web.BindJSON(r, &req); err != nil {
+	if err := web.ReadJSON(r, &req); err != nil {
 		return err
 	}
 
@@ -115,7 +119,8 @@ func (h *handlers) sendVerification(w http.ResponseWriter, r *http.Request) erro
 		return fmt.Errorf("'service.SendVerification' failed: %w", err)
 	}
 
-	return web.WriteJSON(resp, http.StatusOK, w)
+	web.WriteJSON(resp, http.StatusOK, w)
+	return nil
 }
 
 func (h *handlers) verify(w http.ResponseWriter, r *http.Request) error {
@@ -129,24 +134,8 @@ func (h *handlers) verify(w http.ResponseWriter, r *http.Request) error {
 		return fmt.Errorf("'service.VerifyUser' failed: %w", err)
 	}
 
-	return web.WriteJSON(resp, http.StatusOK, w)
-}
-
-func (h *handlers) changePassword(w http.ResponseWriter, r *http.Request) error {
-	dctx, span := telemetry.NewSpan(r.Context(), "handler: changePassword")
-	defer span.End()
-
-	var req ports.ChangePasswordRequest
-	if err := web.BindJSON(r, &req); err != nil {
-		return err
-	}
-
-	resp, err := h.service.ChangePassword(dctx, req)
-	if err != nil {
-		return fmt.Errorf("'service.ChangePassword' failed: %w", err)
-	}
-
-	return web.WriteJSON(resp, http.StatusOK, w)
+	web.WriteJSON(resp, http.StatusOK, w)
+	return nil
 }
 
 func (h *handlers) forgotPassword(w http.ResponseWriter, r *http.Request) error {
@@ -154,7 +143,7 @@ func (h *handlers) forgotPassword(w http.ResponseWriter, r *http.Request) error 
 	defer span.End()
 
 	var req ports.ForgotPasswordRequest
-	if err := web.BindJSON(r, &req); err != nil {
+	if err := web.ReadJSON(r, &req); err != nil {
 		return err
 	}
 
@@ -163,7 +152,8 @@ func (h *handlers) forgotPassword(w http.ResponseWriter, r *http.Request) error 
 		return fmt.Errorf("'service.ForgotPassword' failed: %w", err)
 	}
 
-	return web.WriteJSON(resp, http.StatusOK, w)
+	web.WriteJSON(resp, http.StatusOK, w)
+	return nil
 }
 
 func (h *handlers) resetPassword(w http.ResponseWriter, r *http.Request) error {
@@ -171,7 +161,7 @@ func (h *handlers) resetPassword(w http.ResponseWriter, r *http.Request) error {
 	defer span.End()
 
 	var req ports.ResetPasswordRequest
-	if err := web.BindJSON(r, &req); err != nil {
+	if err := web.ReadJSON(r, &req); err != nil {
 		return err
 	}
 
@@ -180,5 +170,6 @@ func (h *handlers) resetPassword(w http.ResponseWriter, r *http.Request) error {
 		return fmt.Errorf("'service.ResetPassword' failed: %w", err)
 	}
 
-	return web.WriteJSON(resp, http.StatusOK, w)
+	web.WriteJSON(resp, http.StatusOK, w)
+	return nil
 }

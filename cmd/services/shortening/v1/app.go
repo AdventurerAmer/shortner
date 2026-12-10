@@ -4,10 +4,12 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
 
 	"github.com/AdventurerAmer/shortner/config"
-	"github.com/AdventurerAmer/shortner/health"
 	"github.com/AdventurerAmer/shortner/infra"
 	"github.com/AdventurerAmer/shortner/internal/apps/web"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
@@ -28,18 +30,28 @@ func Run() int {
 	serviceCfg := &cfg.Services.Shortening
 	logger := cfg.NewLogger().With(slog.String("service", serviceCfg.Name))
 
+	if err := run(cfg, logger); err != nil {
+		logger.Error("run failed", "error", err)
+		return 1
+	}
+
+	return 0
+}
+
+func run(cfg *config.Config, logger *logging.Logger) error {
+	sigCtx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer cancel()
+
 	var cassandraCtx infra.Cassandra
 
 	inf, err := infra.New()
 	if err != nil {
-		logger.Error("'infra.New()' failed", "error", err)
-		return 1
+		return err
 	}
 	inf.BindCassandra(cfg.Infra.Cassandra, &cassandraCtx)
 
-	if err := inf.Start(context.Background()); err != nil {
-		logger.Error("infrastructure connection failed", "error", err)
-		return 1
+	if err := inf.Start(sigCtx); err != nil {
+		return err
 	}
 	defer inf.Shutdown(context.Background())
 
@@ -58,32 +70,16 @@ func Run() int {
 	}
 	service := shortening.New(shorteningCfg)
 
-	readiness := func(ctx context.Context, checks health.Checks) error {
-		if err := cassandraCtx.Ping(ctx); err != nil {
-			checks["cassandra"] = err.Error()
-			return fmt.Errorf("'cassandraCtx.Ping' failed: %w", err)
-		}
-		checks["cassandra"] = "up"
-		return nil
-	}
-
 	h := NewHandlers(service)
 
-	mux := http.NewServeMux()
+	srv := web.New(logger)
+	srv.AddCheck("cassandra", cassandraCtx.Ping)
 
-	mux.Handle("POST /v1/shorten", web.Chain(
-		web.Handler(h.shorten),
-		web.Trace(),
-		web.Logging(),
-		web.Measure(),
-		web.Recover(cfg.Env),
-		web.Timeout(serviceCfg.DefaultTimeout)))
+	srv.Use(web.Logging())
+	srv.Use(web.Recover(cfg.Env))
+	srv.Use(web.Timeout(2 * time.Second))
 
-	app := web.New(serviceCfg, cfg, logger)
-	if err := app.Run(mux, readiness); err != nil {
-		logger.Error("'app.Run' failed", "error", err)
-		return 1
-	}
+	srv.Handle("POST /v1/shorten", h.shorten)
 
-	return 0
+	return srv.Run(sigCtx, ":3033", 10*time.Second)
 }

@@ -1,7 +1,17 @@
-@baseUrl = http://localhost:3030
+@baseUrl = http://localhost:3031
 @password = the fox jumped over the lazy dog
 @refresh_token = {{login.response.body.refresh}}
 @access_token = {{login.response.body.access}}
+
+### Health
+# @name health
+GET {{baseUrl}}/healthz
+Content-Type: application/json
+
+### Ready
+# @name ready
+GET {{baseUrl}}/readyz
+Content-Type: application/json
 
 ### Register
 # @name register
@@ -29,7 +39,6 @@ POST {{baseUrl}}/v1/auth/refresh
 Content-Type: application/json
 
 {"token": "{{refresh_token}}"}
-
 
 ### Logout
 # @name logout

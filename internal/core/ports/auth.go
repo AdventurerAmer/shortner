@@ -56,7 +56,6 @@ type AuthRepository interface {
 
 type AuthService interface {
 	Register(ctx context.Context, req RegisterRequest) (RegisterResponse, error)
-
 	Login(ctx context.Context, req LoginRequest) (LoginResponse, error)
 	Logout(ctx context.Context, req LogoutRequest) (LogoutResponse, error)
 	Refresh(ctx context.Context, req RefreshRequest) (RefreshResponse, error)
@@ -66,7 +65,6 @@ type AuthService interface {
 	VerifyUser(ctx context.Context, req VerifyRequest) (VerifyResponse, error)
 	ForgotPassword(ctx context.Context, req ForgotPasswordRequest) (ForgotPasswordResponse, error)
 	ResetPassword(ctx context.Context, req ResetPasswordRequest) (ResetPasswordResponse, error)
-	ChangePassword(ctx context.Context, req ChangePasswordRequest) (ChangePasswordResponse, error)
 }
 
 type RegisterRequest struct {
@@ -147,12 +145,6 @@ type ResetPasswordRequest struct {
 
 type ResetPasswordResponse struct {
 	Message string `json:"message"`
-}
-
-type ChangePasswordRequest struct {
-	UserId          uuid.UUID `json:"userId" validate:"required"`
-	CurrentPassword string    `json:"currentPassword" validate:"required"`
-	NewPassword     string    `json:"newPassword" validate:"required,min=8,max=128"`
 }
 
 type ChangePasswordResponse struct {
