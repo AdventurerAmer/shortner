@@ -17,8 +17,6 @@ import (
 	authdb "github.com/AdventurerAmer/shortner/internal/db/auth"
 	"github.com/AdventurerAmer/shortner/internal/postgres"
 	"github.com/AdventurerAmer/shortner/internal/repos/authrepo"
-	"github.com/AdventurerAmer/shortner/internal/repos/tokensrepo"
-	"github.com/AdventurerAmer/shortner/internal/tokens"
 	"github.com/AdventurerAmer/shortner/logging"
 )
 
@@ -75,18 +73,17 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 	}
 
 	authRepo := authrepo.NewPostgres(postgresCtx.Pool)
-	tokensrepo := tokensrepo.NewPostgres(postgresCtx.Pool)
 
 	authServiceCfg := auth.Config{
 		Signer:     auth.NewSigner(authKey, 15*time.Minute),
 		RefreshTTL: 30 * 24 * time.Hour,
 		Store:      authRepo,
-		VerificationTokenManager: tokens.NewManager(
-			tokens.NewHMAC(cfg.Tokens.UserVerification.Secret),
-			tokensrepo, domain.TokenTypeVerification, cfg.Tokens.UserVerification.ExpiresAfter),
-		PasswordResetTokenManager: tokens.NewManager(
-			tokens.NewHMAC(cfg.Tokens.UserPasswordReset.Secret),
-			tokensrepo, domain.TokenTypePasswordReset, cfg.Tokens.UserPasswordReset.ExpiresAfter),
+		Verification: auth.NewTokenManager(
+			cfg.Tokens.UserVerification.Secret,
+			authRepo, domain.TokenKindVerification, cfg.Tokens.UserVerification.ExpiresAfter),
+		PasswordReset: auth.NewTokenManager(
+			cfg.Tokens.UserPasswordReset.Secret,
+			authRepo, domain.TokenKindPasswordReset, cfg.Tokens.UserPasswordReset.ExpiresAfter),
 	}
 	authService := auth.New(authServiceCfg)
 

@@ -86,7 +86,7 @@ func Run(templates *template.Template) int {
 
 	h := &handler{
 		cfg:       cfg,
-		usersRepo: authRepo,
+		store:     authRepo,
 		templates: templates,
 		mailer:    mailer.New(&cfg.Mailer),
 	}
@@ -172,7 +172,7 @@ func Run(templates *template.Template) int {
 
 type handler struct {
 	cfg       *config.Config
-	usersRepo ports.AuthRepository
+	store     ports.AuthStore
 	templates *template.Template
 	mailer    *mailer.Mailer
 }
@@ -182,7 +182,7 @@ func (h *handler) verifyUser(ctx context.Context, userId uuid.UUID, token string
 
 	for range 4 {
 		var err error
-		user, err = h.usersRepo.Get(ctx, userId)
+		user, err = h.store.GetUser(ctx, userId)
 		if err != nil {
 			if errors.Is(err, errs.NotFound) {
 				// we are sleeping here because we are still waiting on the database to commit the user
@@ -240,7 +240,7 @@ func (h *handler) resetPassword(ctx context.Context, e domain.UserPasswordResetE
 		return fmt.Errorf("validation failed: %w", err)
 	}
 
-	user, err := h.usersRepo.Get(ctx, e.UserId)
+	user, err := h.store.GetUser(ctx, e.UserId)
 	if err != nil {
 		return fmt.Errorf("'usersRepo.Get' failed: %w", err)
 	}

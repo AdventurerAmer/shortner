@@ -17,6 +17,8 @@ var (
 	ErrRefreshTokenNotFound = fmt.Errorf("refresh token %w", errs.NotFound)
 	ErrInvalidCredentials   = fmt.Errorf("%w: invalid email or password", errs.Unauthenticated)
 	ErrInvalidRefreshToken  = fmt.Errorf("%w: invalid refresh token", errs.Unauthenticated)
+
+	ErrTokenNotFound = fmt.Errorf("token %w", errs.NotFound)
 )
 
 type User struct {
@@ -39,19 +41,26 @@ func ToUser(u *domain.User) *User {
 	}
 }
 
-type AuthRepository interface {
-	Create(ctx context.Context, user *domain.User) error
-	Get(ctx context.Context, id uuid.UUID) (*domain.User, error)
-	GetByEmail(ctx context.Context, email string) (*domain.User, error)
-	Update(ctx context.Context, user *domain.User) error
-	Delete(ctx context.Context, id uuid.UUID) error
+type AuthStore interface {
+	CreateUser(ctx context.Context, user *domain.User) error
+	GetUser(ctx context.Context, id uuid.UUID) (*domain.User, error)
+	GetUserByEmail(ctx context.Context, email string) (*domain.User, error)
+	UpdateUser(ctx context.Context, user *domain.User) error
+	DeleteUser(ctx context.Context, id uuid.UUID) error
 
 	CreateRefreshToken(ctx context.Context, userId uuid.UUID, tokenHash []byte, familyId uuid.UUID, parentId *uuid.UUID, expiresAt time.Time) error
 	GetRefreshTokenForUpdate(ctx context.Context, tokenHash []byte) (*domain.RefreshToken, error)
 	RevokeFamily(ctx context.Context, familyId uuid.UUID) (int64, error)
 	RotateRefreshToken(ctx context.Context, id uuid.UUID) error
 	RevokeFamilyOf(ctx context.Context, tokenHash []byte) error
+
 	WithTx(ctx context.Context, fn func(tctx context.Context) error) error
+}
+
+type TokenStore interface {
+	CreateToken(ctx context.Context, token *domain.Token) error
+	UseToken(ctx context.Context, kind domain.TokenKind, hash string) (uuid.UUID, error)
+	RevokeToken(ctx context.Context, hash string) error
 }
 
 type AuthService interface {

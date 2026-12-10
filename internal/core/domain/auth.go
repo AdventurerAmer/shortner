@@ -29,3 +29,21 @@ type RefreshToken struct {
 	ExpiresAt time.Time
 	CreatedAt time.Time
 }
+
+type TokenKind string
+
+const (
+	TokenKindVerification  TokenKind = "verification"
+	TokenKindPasswordReset TokenKind = "passwordReset"
+)
+
+type Token struct {
+	Id        uuid.UUID  `json:"id"`
+	Kind      TokenKind  `json:"kind"`
+	UserId    uuid.UUID  `json:"userId"`
+	Hash      string     `json:"hash"`
+	CreatedAt time.Time  `json:"createdAt"`
+	ExpiresAt time.Time  `json:"expiresAt"`
+	UsedAt    *time.Time `json:"usedAt"`
+	RevokedAt *time.Time `json:"revokedAt"`
+}
