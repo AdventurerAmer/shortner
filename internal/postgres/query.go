@@ -9,7 +9,7 @@ import (
 )
 
 func QueryRow(ctx context.Context, pool *pgxpool.Pool, query string, args ...any) pgx.Row {
-	tx := txFromContext(ctx)
+	tx := TxFromContext(ctx)
 	if tx == nil {
 		return pool.QueryRow(ctx, query, args...)
 	}
@@ -17,7 +17,7 @@ func QueryRow(ctx context.Context, pool *pgxpool.Pool, query string, args ...any
 }
 
 func Exec(ctx context.Context, pool *pgxpool.Pool, query string, args ...any) (pgconn.CommandTag, error) {
-	tx := txFromContext(ctx)
+	tx := TxFromContext(ctx)
 	if tx == nil {
 		return pool.Exec(ctx, query, args...)
 	}

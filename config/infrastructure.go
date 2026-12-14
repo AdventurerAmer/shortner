@@ -10,7 +10,7 @@ type Infrastructure struct {
 	Cassandra  Cassandra  `koanf:"cassandra"`
 	ClickHouse ClickHouse `koanf:"clickhouse"`
 	Redis      Redis      `koanf:"redis"`
-	Kafka      Kafka      `koanf:"kafka"`
+	Nats       Nats       `koanf:"nats"`
 }
 
 type Postgres struct {
@@ -45,13 +45,6 @@ type Redis struct {
 	URL string `koanf:"URL" validate:"required,url"`
 }
 
-type Kafka struct {
-	Host     string `koanf:"host" validate:"required,hostname"`
-	Port     int    `koanf:"port" validate:"required,min=1024,max=65535"`
-	Username string `koanf:"username" validate:"required,max=128"`
-	Password string `koanf:"password" validate:"required,max=128"`
-}
-
-func (k Kafka) Addr() string {
-	return net.JoinHostPort(k.Host, fmt.Sprintf("%d", k.Port))
+type Nats struct {
+	URL string `koanf:"URL" validate:"required,url"`
 }

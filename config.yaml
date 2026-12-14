@@ -2,35 +2,13 @@ app:
   name: Shortner
   domain: shortner.com
   version: 0.1.1
-
-services:
-  auth:
-    port: 3030
-
-  shortening:
-    port: 3031
   
-  redirecting:
-    port: 3032
-  
-  analytics:
-    port: 3033
-
-workers:
-  clicks:
-    name: clicks
-  
-  email:
-    name: email
 
 tokens:
   userVerification:
     expiresAfter: 10m
   userPasswordReset:
     expiresAfter: 10m
-
-auth:
-  tokenExpiresAfter: 24h
 
 constants:
   analyticClicksCacheTTL: 5s

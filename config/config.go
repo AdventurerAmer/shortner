@@ -23,7 +23,6 @@ type Config struct {
 	Infra         Infrastructure `koanf:"infrastructure"`
 	Observability Observability  `koanf:"observability"`
 	Services      Services       `koanf:"services"`
-	Workers       Workers        `koanf:"workers"`
 	Mailer        Mailer         `koanf:"mailer"`
 	Auth          Auth           `koanf:"auth"`
 	Tokens        Tokens         `koanf:"tokens"`
@@ -144,13 +143,11 @@ func setDefaults(cfg *Config) {
 	}
 
 	setServiceDefaults(&cfg.Services.Auth)
-	setServiceDefaults(&cfg.Services.Users)
 	setServiceDefaults(&cfg.Services.Shortening)
 	setServiceDefaults(&cfg.Services.Redirecting)
 	setServiceDefaults(&cfg.Services.Analytics)
-
-	setWorkerDefaults(&cfg.Workers.Clicks)
-	setWorkerDefaults(&cfg.Workers.Email)
+	setServiceDefaults(&cfg.Services.Notify)
+	setServiceDefaults(&cfg.Services.Clicks)
 }
 
 func snakeCaseToCamelCase(s string) string {

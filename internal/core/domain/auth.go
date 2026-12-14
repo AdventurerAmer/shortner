@@ -6,6 +6,33 @@ import (
 	"github.com/google/uuid"
 )
 
+const (
+	UserCreatedV1   string = "shortner.auth.user.created.v1"
+	UserVerifitedV1 string = "shortner.auth.user.verified.v1"
+	PasswordResetV1 string = "shortner.auth.user.passwordReset.v1"
+)
+
+type UserCreatedV1Payload struct {
+	Handle                     string    `json:"handle"`
+	Email                      string    `json:"email"`
+	VerificationToken          string    `json:"verificationToken"`
+	VerificationTokenExpiresAt time.Time `json:"verificationTokenExpiresAt"`
+}
+
+type UserVerifiedV1Payload struct {
+	Handle    string    `json:"handle"`
+	Email     string    `json:"email"`
+	Token     string    `json:"token"`
+	ExpiresAt time.Time `json:"expiresAt"`
+}
+
+type PasswordResetV1Payload struct {
+	Handle    string    `json:"handle"`
+	Email     string    `json:"email"`
+	Token     string    `json:"token"`
+	ExpiresAt time.Time `json:"expiresAt"`
+}
+
 type User struct {
 	Id              uuid.UUID `json:"id"`
 	Handle          string    `json:"handle"`

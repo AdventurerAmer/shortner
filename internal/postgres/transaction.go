@@ -11,13 +11,13 @@ import (
 
 type txnContextKey struct{}
 
-func txFromContext(ctx context.Context) pgx.Tx {
+func TxFromContext(ctx context.Context) pgx.Tx {
 	tx, _ := ctx.Value(txnContextKey{}).(pgx.Tx)
 	return tx
 }
 
 func WithTx(ctx context.Context, pool *pgxpool.Pool, fn ports.TxnFunc) error {
-	tx := txFromContext(ctx)
+	tx := TxFromContext(ctx)
 	if tx != nil {
 		return fn(ctx)
 	}

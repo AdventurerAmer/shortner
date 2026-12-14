@@ -2,10 +2,12 @@ package web
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net"
 	"net/http"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/AdventurerAmer/shortner/logging"
@@ -18,6 +20,14 @@ type Server struct {
 	mux         *http.ServeMux
 	checks      map[string]Check
 	middlewares []Middleware
+	tasks       []task
+}
+
+type taskFunc func(context.Context) error
+
+type task struct {
+	name string
+	run  taskFunc
 }
 
 func New(logger *logging.Logger) *Server {
@@ -53,6 +63,10 @@ func (s *Server) Handle(pattern string, handler Handler, mw ...Middleware) {
 	s.mux.Handle(pattern, h)
 }
 
+func (s *Server) Go(name string, run taskFunc) {
+	s.tasks = append(s.tasks, task{name: name, run: run})
+}
+
 func (s *Server) Run(ctx context.Context, addr string, grace time.Duration) error {
 	protocols := &http.Protocols{}
 	protocols.SetHTTP1(true)
@@ -72,18 +86,30 @@ func (s *Server) Run(ctx context.Context, addr string, grace time.Duration) erro
 	if err != nil {
 		return err
 	}
-
 	s.logger.Info("listening", "addr", ln.Addr().String())
 
-	ch := make(chan error)
+	errCh := make(chan error, len(s.tasks)+1)
 
 	go func() {
-		ch <- srv.Serve(ln)
+		errCh <- srv.Serve(ln)
 	}()
 
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	var wg sync.WaitGroup
+	for _, t := range s.tasks {
+		wg.Go(func() {
+			if err := t.run(ctx); err != nil {
+				errCh <- err
+			}
+		})
+	}
+
+	var failed error
 	select {
-	case err := <-ch:
-		return err
+	case failed = <-errCh:
+		cancel()
 	case <-ctx.Done():
 	}
 
@@ -93,8 +119,10 @@ func (s *Server) Run(ctx context.Context, addr string, grace time.Duration) erro
 	defer cancel()
 
 	if err := srv.Shutdown(sctx); err != nil {
-		return err
+		return errors.Join(failed, err)
 	}
+
+	wg.Wait()
 
 	s.logger.Info("stopped")
 	return nil

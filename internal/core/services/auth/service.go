@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -14,6 +15,8 @@ import (
 	"github.com/AdventurerAmer/shortner/errs"
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
+	"github.com/AdventurerAmer/shortner/internal/events"
+	"github.com/AdventurerAmer/shortner/internal/postgres"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -60,11 +63,80 @@ func (s *Service) Register(ctx context.Context, req ports.RegisterRequest) (port
 		Email:        strings.TrimSpace(req.Email),
 		PasswordHash: hash,
 	}
-	if err := s.Store.CreateUser(ctx, &u); err != nil {
-		return ports.RegisterResponse{}, fmt.Errorf("create user: %w", err)
+
+	if err := s.Store.WithTx(ctx, func(tctx context.Context) error {
+		if err := s.Store.CreateUser(tctx, &u); err != nil {
+			return fmt.Errorf("create user: %w", err)
+		}
+
+		t, plain, err := s.Verification.Create(tctx, u.Id)
+		if err != nil {
+			return fmt.Errorf("create token: %w", err)
+		}
+
+		userCreated := domain.UserCreatedV1Payload{
+			Handle:                     u.Handle,
+			Email:                      u.Email,
+			VerificationToken:          plain,
+			VerificationTokenExpiresAt: t.ExpiresAt,
+		}
+
+		payload, err := json.Marshal(userCreated)
+		if err != nil {
+			return fmt.Errorf("marshal event: %w", err)
+		}
+
+		e := events.Event{
+			UserId:  u.Id,
+			Type:    domain.UserCreatedV1,
+			Payload: payload,
+		}
+
+		if err := events.Add(tctx, postgres.TxFromContext(tctx), e); err != nil {
+			return fmt.Errorf("add event: %w", err)
+		}
+
+		return nil
+	}); err != nil {
+		return ports.RegisterResponse{}, err
 	}
 
 	return ports.RegisterResponse{User: ports.ToUser(&u)}, nil
+}
+
+func (s *Service) Login(ctx context.Context, req ports.LoginRequest) (ports.LoginResponse, error) {
+	if err := errs.Validate(&req); err != nil {
+		return ports.LoginResponse{}, err
+	}
+
+	u, err := s.Store.GetUserByEmail(ctx, strings.TrimSpace(req.Email))
+	if errors.Is(err, errs.NotFound) {
+		verifyPassword(ctx, req.Password, s.dummyHash)
+		return ports.LoginResponse{}, ports.ErrInvalidCredentials
+	}
+	if err != nil {
+		return ports.LoginResponse{}, fmt.Errorf("get user: %w", err)
+	}
+
+	ok, err := verifyPassword(ctx, req.Password, u.PasswordHash)
+	if err != nil {
+		return ports.LoginResponse{}, err
+	}
+
+	if !ok {
+		return ports.LoginResponse{}, ports.ErrInvalidCredentials
+	}
+
+	tokens, err := s.issue(ctx, u.Id, uuid.New(), nil)
+	if err != nil {
+		return ports.LoginResponse{}, err
+	}
+
+	return ports.LoginResponse{
+		Access:    tokens.Access,
+		ExpiresIn: tokens.ExpiresIn,
+		Refresh:   tokens.Refresh,
+	}, nil
 }
 
 func (s *Service) Refresh(ctx context.Context, req ports.RefreshRequest) (ports.RefreshResponse, error) {
@@ -115,41 +187,6 @@ func (s *Service) Refresh(ctx context.Context, req ports.RefreshRequest) (ports.
 	return resp, nil
 }
 
-func (s *Service) Login(ctx context.Context, req ports.LoginRequest) (ports.LoginResponse, error) {
-	if err := errs.Validate(&req); err != nil {
-		return ports.LoginResponse{}, err
-	}
-
-	u, err := s.Store.GetUserByEmail(ctx, strings.TrimSpace(req.Email))
-	if errors.Is(err, errs.NotFound) {
-		verifyPassword(ctx, req.Password, s.dummyHash)
-		return ports.LoginResponse{}, ports.ErrInvalidCredentials
-	}
-	if err != nil {
-		return ports.LoginResponse{}, fmt.Errorf("get user: %w", err)
-	}
-
-	ok, err := verifyPassword(ctx, req.Password, u.PasswordHash)
-	if err != nil {
-		return ports.LoginResponse{}, err
-	}
-
-	if !ok {
-		return ports.LoginResponse{}, ports.ErrInvalidCredentials
-	}
-
-	tokens, err := s.issue(ctx, u.Id, uuid.New(), nil)
-	if err != nil {
-		return ports.LoginResponse{}, err
-	}
-
-	return ports.LoginResponse{
-		Access:    tokens.Access,
-		ExpiresIn: tokens.ExpiresIn,
-		Refresh:   tokens.Refresh,
-	}, nil
-}
-
 func (s *Service) Logout(ctx context.Context, req ports.LogoutRequest) (ports.LogoutResponse, error) {
 	if err := errs.Validate(&req); err != nil {
 		return ports.LogoutResponse{}, err
@@ -170,22 +207,9 @@ func (s *Service) GetUser(ctx context.Context, req ports.GetUserRequest) (ports.
 	return ports.GetUserResponse{User: ports.ToUser(u)}, nil
 }
 
-func (s *Service) issue(ctx context.Context, userId, family uuid.UUID, parent *uuid.UUID) (ports.RefreshResponse, error) {
-	now := time.Now()
-	access, err := s.Signer.Issue(userId, now)
-	if err != nil {
-		return ports.RefreshResponse{}, err
-	}
-	refresh := newRefreshToken()
-	if err := s.Store.CreateRefreshToken(ctx, userId, hashToken(refresh), family, parent, now.Add(s.RefreshTTL)); err != nil {
-		return ports.RefreshResponse{}, fmt.Errorf("store refresh token: %w", err)
-	}
-	return ports.RefreshResponse{Access: access, ExpiresIn: s.Signer.ttl, Refresh: refresh}, nil
-}
-
 func (srv *Service) VerifyUser(ctx context.Context, req ports.VerifyRequest) (ports.VerifyResponse, error) {
 	if err := errs.Validate(req); err != nil {
-		return ports.VerifyResponse{}, fmt.Errorf("validation failed: %w", err)
+		return ports.VerifyResponse{}, err
 	}
 
 	txn := func(tctx context.Context) error {
@@ -232,24 +256,28 @@ func (srv *Service) SendVerification(ctx context.Context, req ports.SendVerifica
 	}
 
 	txn := func(tctx context.Context) error {
-		_, plain, err := srv.Verification.Create(ctx, user.Id)
+		t, plain, err := srv.Verification.Create(tctx, user.Id)
 		if err != nil {
-			return fmt.Errorf("'VerificationTokenManager.Create' failed: %w", err)
+			return fmt.Errorf("create token: %w", err)
 		}
-		_ = plain
 
-		// e := domain.UserVerificationEvent{
-		// 	Id:     uuid.NewString(),
-		// 	UserId: user.Id,
-		// 	Token:  plain,
-		// }
-		// data, err := json.Marshal(e)
-		// if err != nil {
-		// 	return fmt.Errorf("'json.Marshal' failed: %w", err)
-		// }
-		// // if err := srv.UserVerficiationProducer.Send(ctx, e.Id, data); err != nil {
-		// // 	return fmt.Errorf("'UserVerficiationProducer.Send' failed: %w", err)
-		// // }
+		userVerified := domain.UserVerifiedV1Payload{
+			Handle:    user.Handle,
+			Email:     user.Email,
+			ExpiresAt: t.ExpiresAt,
+			Token:     plain,
+		}
+		payload, err := json.Marshal(userVerified)
+		if err != nil {
+			return fmt.Errorf("'json.Marshal' failed: %w", err)
+		}
+
+		if err := events.Add(tctx, postgres.TxFromContext(tctx), events.Event{
+			Type:    domain.UserVerifitedV1,
+			Payload: payload,
+		}); err != nil {
+			return fmt.Errorf("add event: %w", err)
+		}
 
 		return nil
 	}
@@ -269,28 +297,32 @@ func (srv *Service) ForgotPassword(ctx context.Context, req ports.ForgotPassword
 
 	user, err := srv.Store.GetUserByEmail(ctx, req.Email)
 	if err != nil {
-		return ports.ForgotPasswordResponse{}, fmt.Errorf("'UsersRepo.GetByEmail' failed: %w", err)
+		return ports.ForgotPasswordResponse{}, fmt.Errorf("get user: %w", err)
 	}
 
 	txn := func(tctx context.Context) error {
-		_, plain, err := srv.PasswordReset.Create(ctx, user.Id)
+		t, plain, err := srv.PasswordReset.Create(ctx, user.Id)
 		if err != nil {
-			return fmt.Errorf("'PasswordResetTokenManager.Create' failed: %w", err)
+			return fmt.Errorf("create token: %w", err)
 		}
-		_ = plain
 
-		// e := domain.UserPasswordResetEvent{
-		// 	Id:     uuid.NewString(),
-		// 	UserId: user.Id,
-		// 	Token:  plain,
-		// }
-		// data, err := json.Marshal(e)
-		// if err != nil {
-		// 	return fmt.Errorf("'json.Marshal' failed: %w", err)
-		// }
-		// if err := srv.UserPasswordResetProducer.Send(ctx, e.Id, data); err != nil {
-		// 	return fmt.Errorf("'UserVerficiationProducer.Send' failed: %w", err)
-		// }
+		userPasswordReset := domain.PasswordResetV1Payload{
+			Handle:    user.Handle,
+			Email:     user.Email,
+			ExpiresAt: t.ExpiresAt,
+			Token:     plain,
+		}
+		payload, err := json.Marshal(userPasswordReset)
+		if err != nil {
+			return fmt.Errorf("'json.Marshal' failed: %w", err)
+		}
+
+		if err := events.Add(tctx, postgres.TxFromContext(tctx), events.Event{
+			Type:    domain.PasswordResetV1,
+			Payload: payload,
+		}); err != nil {
+			return fmt.Errorf("add event: %w", err)
+		}
 
 		return nil
 	}
@@ -344,6 +376,19 @@ func (srv *Service) ResetPassword(ctx context.Context, req ports.ResetPasswordRe
 	return ports.ResetPasswordResponse{
 		Message: "Password was successfully reset",
 	}, nil
+}
+
+func (s *Service) issue(ctx context.Context, userId, family uuid.UUID, parent *uuid.UUID) (ports.RefreshResponse, error) {
+	now := time.Now()
+	access, err := s.Signer.Issue(userId, now)
+	if err != nil {
+		return ports.RefreshResponse{}, err
+	}
+	refresh := newRefreshToken()
+	if err := s.Store.CreateRefreshToken(ctx, userId, hashToken(refresh), family, parent, now.Add(s.RefreshTTL)); err != nil {
+		return ports.RefreshResponse{}, fmt.Errorf("store refresh token: %w", err)
+	}
+	return ports.RefreshResponse{Access: access, ExpiresIn: s.Signer.ttl, Refresh: refresh}, nil
 }
 
 func newRefreshToken() string {

@@ -7,11 +7,12 @@ import (
 )
 
 type Services struct {
-	Users       Service `koanf:"users"`
 	Auth        Service `koanf:"auth"`
 	Shortening  Service `koanf:"shortening"`
 	Redirecting Service `koanf:"redirecting"`
 	Analytics   Service `koanf:"analytics"`
+	Notify      Service `koanf:"notify"`
+	Clicks      Service `koanf:"clicks"`
 }
 
 type Service struct {
