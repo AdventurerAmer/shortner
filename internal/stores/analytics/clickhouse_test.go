@@ -38,12 +38,9 @@ func TestClickhouseAnalyticRepo(t *testing.T) {
 	)
 	ctx := logging.Set(context.Background(), logger)
 
-	clickHouse := test.ClickHouse(ctx, t)
+	conn := test.ClickHouse(ctx, t)
 
-	// TODO: add migrations here...
-
-	database := cfg.Infra.ClickHouse.Database
-	repo := NewClickHouse(database, clickHouse.Conn, ports.NewCacheStub(), time.Second)
+	repo := NewClickHouse(conn, ports.NewCacheStub(), time.Second)
 
 	t.Run("GetSucceedsForValidInput", func(t *testing.T) {
 		t.Parallel()

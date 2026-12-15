@@ -3,14 +3,26 @@
 AUTH_DB_URL := postgres://shortner:shortner@localhost:5432/auth?sslmode=disable
 export AUTH_DB_URL
 
-NOTIFY_DB_URL := postgres://shortner:shortner@localhost:5432/notify?sslmode=disable
-export NOTIFY_DB_URL
-
 AUTH_MIGRATIONS_PATH := ./internal/db/auth/migrations
 export AUTH_MIGRATIONS_PATH
 
+NOTIFY_DB_URL := postgres://shortner:shortner@localhost:5432/notify?sslmode=disable
+export NOTIFY_DB_URL
+
 NOTIFY_MIGRATIONS_PATH := ./internal/db/notify/migrations
 export NOTIFY_MIGRATIONS_PATH
+
+URL_MAPPINGS_URL := cassandra://localhost:9042/shortner
+export URL_MAPPINGS_URL
+
+URL_MAPPINGS_MIGRATIONS_PATH := ./internal/db/urlmapping/migrations
+export URL_MAPPINGS_MIGRATIONS_PATH
+
+ANALYTICS_URL := clickhouse://shortner:shortner@localhost:9000/analytics
+export ANALYTICS_URL
+
+ANALYTICS_MIGRATIONS_PATH := ./internal/db/analytics/migrations
+export ANALYTICS_MIGRATIONS_PATH
 
 # migrations
 PHONY: auth-migrate-create auth-migrate-up auth-migrate-down\
@@ -29,7 +41,7 @@ auth-migrate-force:
 	@migrate -path $(AUTH_MIGRATIONS_PATH) -database $(AUTH_DB_URL) force $(VERSION)
 
 auth-migrate-version:
-	@migrate -path $(NOTIFY_MIGRATIONS_PATH) -database $(NOTIFY_DB_URL) version
+	@migrate -path $(NOTIFY_MIGRATIONS_PATH) -database $(AUTH_DB_URL) version
 
 PHONY: notify-migrate-create notify-migrate-up notify-migrate-down\
 notify-migrate-version notify-migrate-force
@@ -49,6 +61,43 @@ notify-migrate-force:
 notify-migrate-version:
 	@migrate -path $(NOTIFY_MIGRATIONS_PATH) -database $(NOTIFY_DB_URL) version
 
+PHONY: urlmapping-migrate-create urlmapping-migrate-up urlmapping-migrate-down\
+urlmapping-migrate-version urlmapping-migrate-force
+
+urlmapping-migrate-create:
+	@migrate create -ext cql -dir $(URL_MAPPINGS_MIGRATIONS_PATH) -seq $(NAME)
+
+urlmapping-migrate-up:
+	@migrate -path $(URL_MAPPINGS_MIGRATIONS_PATH) -database $(URL_MAPPINGS_URL) up
+
+urlmapping-migrate-down:
+	@migrate -path $(URL_MAPPINGS_MIGRATIONS_PATH) -database $(URL_MAPPINGS_URL) down 1
+
+urlmapping-migrate-force:
+	@migrate -path $(URL_MAPPINGS_MIGRATIONS_PATH) -database $(URL_MAPPINGS_URL) force $(VERSION)
+
+urlmapping-migrate-version:
+	@migrate -path $(URL_MAPPINGS_MIGRATIONS_PATH) -database $(URL_MAPPINGS_URL) version
+
+PHONY: analytics-migrate-create analytics-migrate-up analytics-migrate-down\
+analytics-migrate-version analytics-migrate-force
+
+analytics-migrate-create:
+	@migrate create -ext cql -dir $(ANALYTICS_MIGRATIONS_PATH) -seq $(NAME)
+
+analytics-migrate-up:
+	@migrate -path $(ANALYTICS_MIGRATIONS_PATH) -database $(ANALYTICS_URL) up
+
+analytics-migrate-down:
+	@migrate -path $(ANALYTICS_MIGRATIONS_PATH) -database $(ANALYTICS_URL) down 1
+
+analytics-migrate-force:
+	@migrate -path $(ANALYTICS_MIGRATIONS_PATH) -database $(ANALYTICS_URL) force $(VERSION)
+
+analytics-migrate-version:
+	@migrate -path $(ANALYTICS_MIGRATIONS_PATH) -database $(ANALYTICS_URL) version
+
+
 # secrets
 .PHONY: gen-auth-keys
 gen-auth-keys:
@@ -57,6 +106,12 @@ gen-auth-keys:
 	@umask 077 && openssl genpkey -algorithm ed25519 -out secrets/auth/ed25519.pem
 	@openssl pkey -in secrets/auth/ed25519.pem -pubout -out secrets/auth/ed25519.pub.pem
 	@ls -l secrets
+
+# utilties
+PHONY: run-migrate
+run-migrate:
+	@go build -o ./bin/migrate ./cmd/migrate
+	@./bin/migrate -env-file=.env.local
 
 # services
 PHONY: run-analytics run-auth run-clicks run-notify run-redirecting run-shortening

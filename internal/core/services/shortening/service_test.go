@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/AdventurerAmer/shortner/config"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
 	urlmappingstore "github.com/AdventurerAmer/shortner/internal/stores/urlmapping"
 	"github.com/AdventurerAmer/shortner/snowflake"
@@ -18,18 +17,9 @@ import (
 )
 
 func TestShorteningService_CassandraRepo(t *testing.T) {
-	if err := test.ChangeToRootDir(); err != nil {
-		t.Fatal(err)
-	}
-
-	cfg, err := config.Load()
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	ctx := context.Background()
-	cassandra := test.Cassandra(ctx, t)
-	defer cassandra.Disconnect(context.Background())
+	session := test.Cassandra(ctx, t)
+	defer session.Close()
 
 	// if err := cassandraMigratorv1.Run(ctx, &cassandra); err != nil {
 	// 	t.Fatal(err)
@@ -37,8 +27,8 @@ func TestShorteningService_CassandraRepo(t *testing.T) {
 
 	// TODO: add migrations here
 
-	keyspace := cfg.Infra.Cassandra.Keyspace
-	store := urlmappingstore.NewCassandra(cassandra.Session, keyspace, ports.NewCacheStub())
+	keyspace := "shortner"
+	store := urlmappingstore.NewCassandra(session, keyspace, ports.NewCacheStub())
 
 	srvCfg := Config{
 		Store:          store,

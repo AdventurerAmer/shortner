@@ -4,45 +4,32 @@ import (
 	"context"
 	"testing"
 
-	"github.com/AdventurerAmer/shortner/infra"
-	"github.com/ClickHouse/clickhouse-go/v2"
+	"github.com/AdventurerAmer/shortner/internal/clickhouse"
+	clickhousedriver "github.com/ClickHouse/clickhouse-go/v2"
 	"github.com/testcontainers/testcontainers-go"
 
-	testClickhouse "github.com/testcontainers/testcontainers-go/modules/clickhouse"
+	testclickhouse "github.com/testcontainers/testcontainers-go/modules/clickhouse"
 )
 
-func ClickHouse(ctx context.Context, t *testing.T) infra.ClickHouse {
+func ClickHouse(ctx context.Context, t *testing.T) clickhousedriver.Conn {
 	t.Helper()
 
 	user, password, dbname := "clickhouse", "password", "default"
-	ctr, err := testClickhouse.Run(ctx, "clickhouse/clickhouse-server:25.8",
-		testClickhouse.WithUsername(user),
-		testClickhouse.WithPassword(password),
-		testClickhouse.WithDatabase(dbname),
+	ctr, err := testclickhouse.Run(ctx, "clickhouse/clickhouse-server:25.8",
+		testclickhouse.WithUsername(user),
+		testclickhouse.WithPassword(password),
+		testclickhouse.WithDatabase(dbname),
 	)
 	testcontainers.CleanupContainer(t, ctr)
 
-	connStr, err := ctr.ConnectionString(ctx)
+	dsn, err := ctr.ConnectionString(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	options, err := clickhouse.ParseDSN(connStr)
+	conn, err := clickhouse.Connect(t.Context(), dsn)
 	if err != nil {
 		t.Fatal(err)
 	}
-
-	conn, err := clickhouse.Open(options)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if err := conn.Ping(ctx); err != nil {
-		t.Fatal(err)
-	}
-
-	clickHouse := infra.ClickHouse{
-		Conn: conn,
-	}
-	return clickHouse
+	return conn
 }

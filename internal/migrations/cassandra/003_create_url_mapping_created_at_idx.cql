@@ -1,1 +1,0 @@
-CREATE INDEX IF NOT EXISTS ON shortner.url_mappings (created_at);

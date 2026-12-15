@@ -16,14 +16,13 @@ import (
 )
 
 type clickHouseRepo struct {
-	database string
-	conn     clickhouse.Conn
-	cache    ports.Cache
-	ttl      time.Duration
+	conn  clickhouse.Conn
+	cache ports.Cache
+	ttl   time.Duration
 }
 
-func NewClickHouse(database string, conn clickhouse.Conn, cache ports.Cache, ttl time.Duration) ports.AnalyticsStore {
-	return &clickHouseRepo{database: database, conn: conn, cache: cache, ttl: ttl}
+func NewClickHouse(conn clickhouse.Conn, cache ports.Cache, ttl time.Duration) ports.AnalyticsStore {
+	return &clickHouseRepo{conn: conn, cache: cache, ttl: ttl}
 }
 
 func (repo *clickHouseRepo) Get(ctx context.Context, alias string) (*domain.Analytic, error) {
@@ -35,11 +34,10 @@ func (repo *clickHouseRepo) Get(ctx context.Context, alias string) (*domain.Anal
 	if cacheErr == nil {
 		return &analytic, nil
 	}
-	stmt := fmt.Sprintf(
-		`SELECT SUM(clicks) As total_clicks 
-		 FROM %s.analytics_view_target
-		 WHERE alias = ?
-		 GROUP BY (alias)`, repo.database)
+	stmt := `SELECT SUM(clicks) As total_clicks 
+		     FROM analytics.analytics_view_target
+		     WHERE alias = ?
+		     GROUP BY (alias)`
 	row := repo.conn.QueryRow(dctx, stmt, alias)
 	if err := row.Scan(&analytic.Clicks); err != nil {
 		span.RecordError(err)
@@ -62,7 +60,7 @@ func (repo *clickHouseRepo) Put(ctx context.Context, eventId, alias string, crea
 	dctx, span := telemetry.NewSpan(ctx, "ClickHouse Analytics Repo: Put")
 	defer span.End()
 
-	stmt := fmt.Sprintf(`INSERT INTO %s.analytics VALUES (?, ?, ?)`, repo.database)
+	stmt := `INSERT INTO analytics.analytics VALUES (?, ?, ?)`
 	if err := repo.conn.Exec(dctx, stmt, eventId, alias, createdAt); err != nil {
 		span.RecordError(err)
 		return fmt.Errorf("'conn.Exec' failed: %w", err)
@@ -74,9 +72,10 @@ func (repo *clickHouseRepo) Delete(ctx context.Context, eventId string) error {
 	dctx, span := telemetry.NewSpan(ctx, "ClickHouse Analytic Clicks Repo: Delete")
 	defer span.End()
 
-	stmt := fmt.Sprintf(
-		`DELETE FROM %s.analytics
-		 WHERE event_id = ?`, repo.database)
+	stmt := `
+		DELETE FROM analytics.analytics 
+		WHERE event_id = ?
+	`
 	if err := repo.conn.Exec(dctx, stmt, eventId); err != nil {
 		span.RecordError(err)
 

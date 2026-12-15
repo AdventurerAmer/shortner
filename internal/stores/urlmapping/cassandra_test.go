@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/AdventurerAmer/shortner/config"
 	"github.com/AdventurerAmer/shortner/errs"
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
@@ -23,19 +22,13 @@ func TestCassandraURLMappingRepo(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	cfg, err := config.Load()
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	ctx := context.Background()
-	cassandra := test.Cassandra(ctx, t)
-	defer cassandra.Disconnect(context.Background())
+	session := test.Cassandra(ctx, t)
+	defer session.Close()
 
 	// TODO: add migrations here...
-
-	keyspace := cfg.Infra.Cassandra.Keyspace
-	repo := NewCassandra(cassandra.Session, keyspace, ports.NewCacheStub())
+	keyspace := "shortner"
+	repo := NewCassandra(session, keyspace, ports.NewCacheStub())
 
 	exampleURL := "www.example.com/examples"
 

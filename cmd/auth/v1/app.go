@@ -47,15 +47,15 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 	}
 	defer pool.Close()
 
+	if err := postgres.Migrate(cfg.Infra.Postgres.AuthURL, authdb.Migrations); err != nil {
+		return fmt.Errorf("migrate: %w", err)
+	}
+
 	bus, err := events.Connect(cfg.Infra.Nats.URL, "auth", logger)
 	if err != nil {
 		return err
 	}
 	defer bus.Close()
-
-	if err := postgres.Migrate(cfg.Infra.Postgres.AuthURL, authdb.Migrations); err != nil {
-		return fmt.Errorf("migrate: %w", err)
-	}
 
 	authKey, err := auth.ReadPrivateKey("./secrets/auth/ed25519.pem")
 	if err != nil {

@@ -17,33 +17,42 @@ services:
 
   cassandra:
     image: cassandra:5.0.8
+    container_name: shortner-cassandra
     restart: unless-stopped
-    environment:
-      CASSANDRA_CLUSTER_NAME: ShortnerCassandraCluster
-      CASSANDRA_DC: dc1
-      CASSANDRA_RACK: rack1
-      CASSANDRA_ENDPOINT_SNITCH: GossipingPropertyFileSnitch
-    command: >
-      bash -c "sed -i 's/authenticator: AllowAllAuthenticator/authenticator: PasswordAuthenticator/' /etc/cassandra/cassandra.yaml &&
-               docker-entrypoint.sh cassandra -f"
     ports:
-      - "9042:9042"
+      - "9042:9042" # CQL native transport
+      # - "7000:7000"        # inter-node communication (uncomment if needed)
+      # - "7199:7199"        # JMX
+    environment:
+      MAX_HEAP_SIZE: 512M
+      HEAP_NEWSIZE: 128M
+      CASSANDRA_CLUSTER_NAME: shortner
     healthcheck:
-      test: [ "CMD-SHELL", "[ $$(nodetool statusgossip) = running ]" ]
-      interval: 15s
+      # Reliable readiness check – waits until CQL is accepting queries
+      test: [ "CMD-SHELL", "cqlsh -e 'DESCRIBE KEYSPACES' || exit 1" ]
+      interval: 10s
       timeout: 10s
-      retries: 10
-      start_period: 60s
+      retries: 20
+      start_period: 60s # Cassandra needs time to start
+
+  cassandra-init:
+    image: cassandra:5.0.8
+    container_name: shortner-cassandra-init
+    restart: no
+    depends_on:
+      cassandra:
+        condition: service_healthy
     volumes:
-      - cassandra-data:/var/lib/cassandra
+      - ./deploy/cassandra/init.cql:/init.cql:ro
+    command: cqlsh cassandra -f /init.cql
 
   clickhouse:
     image: clickhouse/clickhouse-server:25.8-alpine
     restart: unless-stopped
     environment:
-      - CLICKHOUSE_DB=default
-      - CLICKHOUSE_USER=thefoxjumpsoverthelazydog
-      - CLICKHOUSE_PASSWORD=thefoxjumpsoverthelazydog
+      - CLICKHOUSE_DB=analytics
+      - CLICKHOUSE_USER=shortner
+      - CLICKHOUSE_PASSWORD=shortner
       - CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT=1
     ulimits:
       nofile:
@@ -52,12 +61,10 @@ services:
     ports:
       - "8123:8123" # HTTP
       - "9000:9000" # Native
-    volumes:
-      - clickhouse-data:/var/lib/clickhouse
-      - clickhouse-logs:/var/log/clickhouse-server
 
   redis:
     image: redis:8-alpine
+    container_name: shortner-redis
     restart: unless-stopped
     command: [ "redis-server", "--save", "", "--appendonly", "no" ]
     ports:
@@ -70,6 +77,8 @@ services:
 
   nats:
     image: nats:2.15.3-alpine
+    container_name: shortner-nats
+    restart: unless-stopped
     command: [ "--jetstream", "--store_dir", "/data", "--http_port", "8222" ]
     ports:
       - "4222:4222"
@@ -137,10 +146,3 @@ services:
       timeout: 5s
       retries: 3
       start_period: 5s
-
-volumes:
-  pgdata:
-  cassandra-data:
-  clickhouse-data:
-  clickhouse-logs:
-  kafka-data:

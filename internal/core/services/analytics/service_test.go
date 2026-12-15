@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/AdventurerAmer/shortner/config"
 	"github.com/AdventurerAmer/shortner/errs"
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
@@ -21,29 +20,10 @@ import (
 func TestAnalyticsService_ClickHouseRepo(t *testing.T) {
 	t.Parallel()
 
-	if err := test.ChangeToRootDir(); err != nil {
-		t.Fatal(err)
-	}
-
-	cfg, err := config.Load()
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	ctx := context.Background()
 
-	clickHouse := test.ClickHouse(ctx, t)
-	// if err := clickhouseMigratorV1.Run(ctx, &clickHouse); err != nil {
-	// 	t.Fatal(err)
-	// }
-
-	// if err := clickhouseMigratorV1.Run(ctx, &clickHouse); err != nil {
-	// 	t.Fatal(err)
-	// }
-	// TODO: add migrations here
-
-	database := cfg.Infra.ClickHouse.Database
-	store := analyticsstore.NewClickHouse(database, clickHouse.Conn, ports.NewCacheStub(), time.Second)
+	conn := test.ClickHouse(ctx, t)
+	store := analyticsstore.NewClickHouse(conn, ports.NewCacheStub(), time.Second)
 
 	srvCfg := Config{
 		Store: store,

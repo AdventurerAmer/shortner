@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"github.com/AdventurerAmer/shortner/config"
-	"github.com/AdventurerAmer/shortner/infra"
 	"github.com/AdventurerAmer/shortner/internal/apps/web"
+	"github.com/AdventurerAmer/shortner/internal/clickhouse"
 	"github.com/AdventurerAmer/shortner/logging"
 )
 
@@ -82,21 +82,14 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 	sigCtx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 
-	var clickHouseCtx infra.ClickHouse
-
-	inf, err := infra.New()
+	conn, err := clickhouse.Connect(sigCtx, cfg.Infra.ClickHouse.URL)
 	if err != nil {
-		return fmt.Errorf("infra: %w", err)
+		return fmt.Errorf("click house: %w", err)
 	}
-	inf.BindClickHouse(cfg.Infra.ClickHouse, &clickHouseCtx)
+	defer func() { _ = conn.Close() }()
 
-	if err := inf.Start(sigCtx); err != nil {
-		logger.Error("infrastructure connection failed", "error", err)
-		return fmt.Errorf("infra: %w", err)
-	}
-	defer inf.Shutdown(context.Background())
 	srv := web.New(logger)
-	srv.AddCheck("clickhouse", clickHouseCtx.Conn.Ping)
+	srv.AddCheck("clickhouse", conn.Ping)
 
 	return srv.Run(sigCtx, ":3033", 10*time.Second)
 }

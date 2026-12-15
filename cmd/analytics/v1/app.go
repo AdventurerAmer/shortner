@@ -2,6 +2,7 @@ package v1
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"os"
 	"os/signal"
@@ -9,9 +10,9 @@ import (
 	"time"
 
 	"github.com/AdventurerAmer/shortner/config"
-	"github.com/AdventurerAmer/shortner/infra"
 	"github.com/AdventurerAmer/shortner/internal/apps/web"
-	"github.com/AdventurerAmer/shortner/internal/caches"
+	"github.com/AdventurerAmer/shortner/internal/clickhouse"
+	"github.com/AdventurerAmer/shortner/internal/core/ports"
 	"github.com/AdventurerAmer/shortner/internal/core/services/analytics"
 	analyticsstore "github.com/AdventurerAmer/shortner/internal/stores/analytics"
 	"github.com/AdventurerAmer/shortner/logging"
@@ -38,35 +39,19 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 	sigCtx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 
-	var (
-		clickHouseCtx infra.ClickHouse
-		redisCtx      infra.Redis
-	)
-
-	inf, err := infra.New()
+	conn, err := clickhouse.Connect(sigCtx, cfg.Infra.ClickHouse.URL)
 	if err != nil {
-		return err
+		return fmt.Errorf("click house: %w", err)
 	}
+	defer func() { _ = conn.Close() }()
 
-	inf.BindClickHouse(cfg.Infra.ClickHouse, &clickHouseCtx)
-	inf.BindRedis(cfg.Infra.Redis, &redisCtx)
-
-	if err := inf.Start(sigCtx); err != nil {
-		return err
-	}
-	defer inf.Shutdown(context.Background())
-
-	redisCache := caches.NewRedis(redisCtx.Client)
-
-	ttl := cfg.Constants.AnalyticClicksCacheTTL
-	store := analyticsstore.NewClickHouse(
-		cfg.Infra.ClickHouse.Database, clickHouseCtx.Conn, redisCache, ttl)
+	store := analyticsstore.NewClickHouse(conn, ports.NewCacheStub(), 5*time.Minute)
 
 	analyticsCfg := analytics.Config{Store: store}
 	service := analytics.New(analyticsCfg)
 
 	srv := web.New(logger)
-	srv.AddCheck("clickhouse", clickHouseCtx.Conn.Ping)
+	srv.AddCheck("clickhouse", conn.Ping)
 
 	srv.Use(web.Logging())
 	srv.Use(web.Recover(cfg.Env))

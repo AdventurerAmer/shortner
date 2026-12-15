@@ -2,6 +2,7 @@ package v1
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"os"
 	"os/signal"
@@ -9,10 +10,11 @@ import (
 	"time"
 
 	"github.com/AdventurerAmer/shortner/config"
-	"github.com/AdventurerAmer/shortner/infra"
 	"github.com/AdventurerAmer/shortner/internal/apps/web"
+	"github.com/AdventurerAmer/shortner/internal/cassandra"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
 	"github.com/AdventurerAmer/shortner/internal/core/services/shortening"
+	urlmappingdb "github.com/AdventurerAmer/shortner/internal/db/urlmapping"
 	urlmappingstore "github.com/AdventurerAmer/shortner/internal/stores/urlmapping"
 	"github.com/AdventurerAmer/shortner/logging"
 	"github.com/AdventurerAmer/shortner/snowflake"
@@ -40,20 +42,17 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 	sigCtx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 
-	var cassandraCtx infra.Cassandra
-
-	inf, err := infra.New()
+	session, err := cassandra.Connect(sigCtx, cfg.Infra.Cassandra.URL)
 	if err != nil {
-		return err
+		return fmt.Errorf("cassandra: %w", err)
 	}
-	inf.BindCassandra(cfg.Infra.Cassandra, &cassandraCtx)
+	defer session.Close()
 
-	if err := inf.Start(sigCtx); err != nil {
-		return err
+	store := urlmappingstore.NewCassandra(session, "shortner", ports.NewCacheStub())
+
+	if err := cassandra.Migrate(cfg.Infra.Cassandra.URL, urlmappingdb.Migrations); err != nil {
+		return fmt.Errorf("migrate: %w", err)
 	}
-	defer inf.Shutdown(context.Background())
-
-	store := urlmappingstore.NewCassandra(cassandraCtx.Session, cfg.Infra.Cassandra.Keyspace, ports.NewCacheStub())
 
 	idGenerator := snowflake.New("sa")
 	shortURLPrefix := "http://localhost"
@@ -67,7 +66,9 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 	h := NewHandlers(service)
 
 	srv := web.New(logger)
-	srv.AddCheck("cassandra", cassandraCtx.Ping)
+	srv.AddCheck("cassandra", func(ctx context.Context) error {
+		return cassandra.Ping(ctx, session)
+	})
 
 	srv.Use(web.Logging())
 	srv.Use(web.Recover(cfg.Env))

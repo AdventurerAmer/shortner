@@ -5,7 +5,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/AdventurerAmer/shortner/config"
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
 	urlmappingstore "github.com/AdventurerAmer/shortner/internal/stores/urlmapping"
@@ -17,18 +16,9 @@ import (
 )
 
 func TestRedirectingService_CassandraRepo(t *testing.T) {
-	if err := test.ChangeToRootDir(); err != nil {
-		t.Fatal(err)
-	}
-
-	cfg, err := config.Load()
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	ctx := context.Background()
-	cassandra := test.Cassandra(ctx, t)
-	defer cassandra.Disconnect(context.Background())
+	session := test.Cassandra(ctx, t)
+	defer session.Close()
 
 	// if err := cassandraMigratorV1.Run(ctx, &cassandra); err != nil {
 	// 	t.Fatal(err)
@@ -36,8 +26,8 @@ func TestRedirectingService_CassandraRepo(t *testing.T) {
 
 	// TODO: add migrations here
 
-	keyspace := cfg.Infra.Cassandra.Keyspace
-	store := urlmappingstore.NewCassandra(cassandra.Session, keyspace, ports.NewCacheStub())
+	keyspace := "shortner"
+	store := urlmappingstore.NewCassandra(session, keyspace, ports.NewCacheStub())
 
 	srvCfg := Config{
 		Store: store,

@@ -4,13 +4,12 @@ import (
 	"context"
 	"testing"
 
-	"github.com/AdventurerAmer/shortner/infra"
 	gocql "github.com/apache/cassandra-gocql-driver/v2"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/modules/cassandra"
 )
 
-func Cassandra(ctx context.Context, t *testing.T) infra.Cassandra {
+func Cassandra(ctx context.Context, t *testing.T) *gocql.Session {
 	t.Helper()
 
 	ctr, err := cassandra.Run(ctx, "cassandra:5.0.8")
@@ -28,9 +27,5 @@ func Cassandra(ctx context.Context, t *testing.T) infra.Cassandra {
 		t.Fatal(err)
 	}
 
-	cassandra := infra.Cassandra{
-		Session: session,
-	}
-
-	return cassandra
+	return session
 }

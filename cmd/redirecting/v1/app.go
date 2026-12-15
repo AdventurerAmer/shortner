@@ -2,6 +2,7 @@ package v1
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"os"
 	"os/signal"
@@ -9,10 +10,12 @@ import (
 	"time"
 
 	"github.com/AdventurerAmer/shortner/config"
-	"github.com/AdventurerAmer/shortner/infra"
 	"github.com/AdventurerAmer/shortner/internal/apps/web"
 	"github.com/AdventurerAmer/shortner/internal/caches"
+	"github.com/AdventurerAmer/shortner/internal/cassandra"
 	"github.com/AdventurerAmer/shortner/internal/core/services/redirecting"
+	urlmappingdb "github.com/AdventurerAmer/shortner/internal/db/urlmapping"
+	"github.com/AdventurerAmer/shortner/internal/redis"
 	urlmappingstore "github.com/AdventurerAmer/shortner/internal/stores/urlmapping"
 	"github.com/AdventurerAmer/shortner/logging"
 )
@@ -39,29 +42,24 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 	sigCtx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 
-	var (
-		redisCtx     infra.Redis
-		cassandraCtx infra.Cassandra
-	)
-
-	inf, err := infra.New()
+	session, err := cassandra.Connect(sigCtx, cfg.Infra.Cassandra.URL)
 	if err != nil {
-		return err
+		return fmt.Errorf("cassandra: %w", err)
 	}
-	inf.BindRedis(cfg.Infra.Redis, &redisCtx)
-	inf.BindCassandra(cfg.Infra.Cassandra, &cassandraCtx)
+	defer session.Close()
 
-	if err := inf.Start(sigCtx); err != nil {
-		return err
+	if err := cassandra.Migrate(cfg.Infra.Cassandra.URL, urlmappingdb.Migrations); err != nil {
+		return fmt.Errorf("migrate: %w", err)
 	}
-	defer inf.Shutdown(context.Background())
+	
+	rdb, err := redis.Connect(sigCtx, cfg.Infra.Redis.URL)
+	if err != nil {
+		return fmt.Errorf("redis: %w", err)
+	}
 
-	redisCache := caches.NewRedis(redisCtx.Client)
+	defer func() { _ = rdb.Close() }()
 
-	store := urlmappingstore.NewCassandra(
-		cassandraCtx.Session,
-		cfg.Infra.Cassandra.Keyspace,
-		redisCache)
+	store := urlmappingstore.NewCassandra(session, "shortner", caches.NewRedis(rdb))
 
 	redirectingCfg := redirecting.Config{Store: store}
 	service := redirecting.New(redirectingCfg)
@@ -69,7 +67,9 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 	handlers := newHandlers(service)
 
 	srv := web.New(logger)
-	srv.AddCheck("cassandra", cassandraCtx.Ping)
+	srv.AddCheck("cassandra", func(ctx context.Context) error {
+		return cassandra.Ping(ctx, session)
+	})
 
 	srv.Use(web.Logging())
 	srv.Use(web.Recover(cfg.Env))
