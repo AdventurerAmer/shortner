@@ -7,7 +7,7 @@ import (
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
 )
 
-type AnalyticsRepository interface {
+type AnalyticsStore interface {
 	Put(ctx context.Context, eventId, alias string, createdAt time.Time) error
 	Get(ctx context.Context, alias string) (*domain.Analytic, error)
 	Delete(ctx context.Context, eventId string) error

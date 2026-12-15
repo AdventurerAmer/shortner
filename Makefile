@@ -13,7 +13,8 @@ NOTIFY_MIGRATIONS_PATH := ./internal/db/notify/migrations
 export NOTIFY_MIGRATIONS_PATH
 
 # migrations
-PHONY: auth-migrate-create auth-migrate-up auth-migrate-down
+PHONY: auth-migrate-create auth-migrate-up auth-migrate-down\
+auth-migrate-force auth-migrate-version
 
 auth-migrate-create:
 	@migrate create -ext sql -dir $(AUTH_MIGRATIONS_PATH) -seq $(NAME)
@@ -24,10 +25,14 @@ auth-migrate-up:
 auth-migrate-down:
 	@migrate -path $(AUTH_MIGRATIONS_PATH) -database $(AUTH_DB_URL) down 1
 
-PHONY: notify-migrate-create notify-migrate-up notify-migrate-down
+auth-migrate-force:
+	@migrate -path $(AUTH_MIGRATIONS_PATH) -database $(AUTH_DB_URL) force $(VERSION)
 
-notify-migrate-version:
+auth-migrate-version:
 	@migrate -path $(NOTIFY_MIGRATIONS_PATH) -database $(NOTIFY_DB_URL) version
+
+PHONY: notify-migrate-create notify-migrate-up notify-migrate-down\
+notify-migrate-version notify-migrate-force
 
 notify-migrate-create:
 	@migrate create -ext sql -dir $(NOTIFY_MIGRATIONS_PATH) -seq $(NAME)
@@ -37,6 +42,9 @@ notify-migrate-up:
 
 notify-migrate-down:
 	@migrate -path $(NOTIFY_MIGRATIONS_PATH) -database $(NOTIFY_DB_URL) down 1
+
+notify-migrate-force:
+	@migrate -path $(NOTIFY_MIGRATIONS_PATH) -database $(NOTIFY_DB_URL) force $(VERSION)
 
 notify-migrate-version:
 	@migrate -path $(NOTIFY_MIGRATIONS_PATH) -database $(NOTIFY_DB_URL) version
@@ -51,7 +59,7 @@ gen-auth-keys:
 	@ls -l secrets
 
 # services
-PHONY: run-auth run-users run-shortening run-redirecting run-analytics run-clicks run-email
+PHONY: run-analytics run-auth run-clicks run-notify run-redirecting run-shortening
 
 run-auth:
 	@go build -o ./bin/auth ./cmd/auth

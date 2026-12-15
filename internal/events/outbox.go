@@ -103,7 +103,7 @@ func (r *Relay) drain(ctx context.Context) (int, error) {
 			return err
 		}
 		batch, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (e Event, err error) {
-			err = row.Scan(&e.Id, &e.UserId, &e.Type, &e.CreatedAt)
+			err = row.Scan(&e.Id, &e.UserId, &e.Type, &e.Payload, &e.CreatedAt)
 			return e, err
 		})
 		if err != nil {

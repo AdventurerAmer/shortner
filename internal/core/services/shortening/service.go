@@ -14,7 +14,7 @@ import (
 
 type Config struct {
 	ShortURLPrefix string
-	URLMappingRepo ports.URLMappingsRepository
+	Store          ports.URLMappingsStore
 	IdGenerator    *snowflake.Generator
 }
 
@@ -44,7 +44,7 @@ func (srv *service) Shorten(ctx context.Context, userId string, req ports.Shorte
 		CreatedAt: time.Now().UTC(),
 		UserId:    userId,
 	}
-	if err := srv.URLMappingRepo.Create(dctx, mapping); err != nil {
+	if err := srv.Store.Create(dctx, mapping); err != nil {
 		span.RecordError(err)
 		return ports.ShortenURLResponse{}, fmt.Errorf("'URLMappingRepo.Create' failed: %w", err)
 	}

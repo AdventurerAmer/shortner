@@ -1,9 +1,8 @@
-package authrepo
+package auth
 
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
@@ -47,7 +46,6 @@ func (repo *Postgres) GetUser(ctx context.Context, id uuid.UUID) (*domain.User, 
 		SELECT handle, email, password_hash, is_verified, is_pending_delete, created_at, updated_at, version 
 		FROM users 
 		WHERE id = $1`
-
 	row := postgres.QueryRow(ctx, repo.pool, query, id)
 
 	u := domain.User{Id: id}
@@ -168,12 +166,20 @@ func (repo *Postgres) RotateRefreshToken(ctx context.Context, id uuid.UUID) erro
 func (repo *Postgres) CreateToken(ctx context.Context, token *domain.Token) error {
 	query := `
 		INSERT INTO tokens (kind, user_id, hash, expires_at)
-		VALUES ($1, $2, $3, $4)
+		SELECT $1, $2, $3, $4
+		WHERE NOT EXISTS (
+			SELECT 1 FROM tokens 
+			WHERE kind = $1 AND user_id = $2 AND expires_at > now() 
+		)
 		RETURNING id, created_at
 	`
-	row := postgres.QueryRow(ctx, repo.pool, query, token.Kind, token.UserId, token.Hash, token.ExpiresAt)
+	row := postgres.QueryRow(ctx, repo.pool, query,
+		token.Kind, token.UserId, token.Hash, token.ExpiresAt)
 	if err := row.Scan(&token.Id, &token.CreatedAt); err != nil {
-		return fmt.Errorf("'row.Scan' failed: %w", err)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ports.ErrTokenAlreadyExists
+		}
+		return err
 	}
 
 	return nil

@@ -10,7 +10,7 @@ import (
 )
 
 type Config struct {
-	AnalyticClicksRepo ports.AnalyticsRepository
+	Store ports.AnalyticsStore
 }
 
 type service struct {
@@ -31,7 +31,7 @@ func (srv *service) Get(ctx context.Context, req ports.GetAnalyticRequest) (port
 		span.RecordError(err)
 		return ports.GetAnalyticResponse{}, err
 	}
-	stat, err := srv.AnalyticClicksRepo.Get(dctx, req.Alias)
+	stat, err := srv.Store.Get(dctx, req.Alias)
 	if err != nil {
 		span.RecordError(err)
 		return ports.GetAnalyticResponse{}, fmt.Errorf("'AnalyticStatRepo.Get' failed: %w", err)

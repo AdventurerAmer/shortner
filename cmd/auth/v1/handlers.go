@@ -1,7 +1,6 @@
 package v1
 
 import (
-	"fmt"
 	"net/http"
 
 	"github.com/AdventurerAmer/shortner/internal/apps/web"
@@ -9,17 +8,17 @@ import (
 	"github.com/AdventurerAmer/shortner/telemetry"
 )
 
-type handlers struct {
+type handler struct {
 	service ports.AuthService
 }
 
-func newHandlers(service ports.AuthService) *handlers {
-	return &handlers{
+func newHandlers(service ports.AuthService) *handler {
+	return &handler{
 		service: service,
 	}
 }
 
-func (h *handlers) register(w http.ResponseWriter, r *http.Request) error {
+func (h *handler) register(w http.ResponseWriter, r *http.Request) error {
 	dctx, span := telemetry.NewSpan(r.Context(), "handler: register")
 	defer span.End()
 
@@ -30,14 +29,14 @@ func (h *handlers) register(w http.ResponseWriter, r *http.Request) error {
 
 	resp, err := h.service.Register(dctx, req)
 	if err != nil {
-		return fmt.Errorf("'service.Register' failed: %w", err)
+		return err
 	}
 
 	web.WriteJSON(resp, http.StatusOK, w)
 	return nil
 }
 
-func (h *handlers) login(w http.ResponseWriter, r *http.Request) error {
+func (h *handler) login(w http.ResponseWriter, r *http.Request) error {
 	dctx, span := telemetry.NewSpan(r.Context(), "handler: login")
 	defer span.End()
 
@@ -48,14 +47,14 @@ func (h *handlers) login(w http.ResponseWriter, r *http.Request) error {
 
 	resp, err := h.service.Login(dctx, req)
 	if err != nil {
-		return fmt.Errorf("'service.Login' failed: %w", err)
+		return err
 	}
 
 	web.WriteJSON(resp, http.StatusOK, w)
 	return nil
 }
 
-func (h *handlers) logout(w http.ResponseWriter, r *http.Request) error {
+func (h *handler) logout(w http.ResponseWriter, r *http.Request) error {
 	dctx, span := telemetry.NewSpan(r.Context(), "handler: logout")
 	defer span.End()
 
@@ -73,7 +72,7 @@ func (h *handlers) logout(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-func (h *handlers) refresh(w http.ResponseWriter, r *http.Request) error {
+func (h *handler) refresh(w http.ResponseWriter, r *http.Request) error {
 	dctx, span := telemetry.NewSpan(r.Context(), "handler: logout")
 	defer span.End()
 
@@ -91,7 +90,7 @@ func (h *handlers) refresh(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-func (h *handlers) me(w http.ResponseWriter, r *http.Request) error {
+func (h *handler) me(w http.ResponseWriter, r *http.Request) error {
 	dctx, span := telemetry.NewSpan(r.Context(), "handler: me")
 	defer span.End()
 
@@ -105,7 +104,7 @@ func (h *handlers) me(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-func (h *handlers) sendVerification(w http.ResponseWriter, r *http.Request) error {
+func (h *handler) sendVerification(w http.ResponseWriter, r *http.Request) error {
 	dctx, span := telemetry.NewSpan(r.Context(), "handler: sendVerification")
 	defer span.End()
 
@@ -116,14 +115,14 @@ func (h *handlers) sendVerification(w http.ResponseWriter, r *http.Request) erro
 
 	resp, err := h.service.SendVerification(dctx, req)
 	if err != nil {
-		return fmt.Errorf("'service.SendVerification' failed: %w", err)
+		return err
 	}
 
 	web.WriteJSON(resp, http.StatusOK, w)
 	return nil
 }
 
-func (h *handlers) verify(w http.ResponseWriter, r *http.Request) error {
+func (h *handler) verify(w http.ResponseWriter, r *http.Request) error {
 	dctx, span := telemetry.NewSpan(r.Context(), "handler: verify")
 	defer span.End()
 
@@ -131,14 +130,14 @@ func (h *handlers) verify(w http.ResponseWriter, r *http.Request) error {
 	req := ports.VerifyRequest{Token: token}
 	resp, err := h.service.VerifyUser(dctx, req)
 	if err != nil {
-		return fmt.Errorf("'service.VerifyUser' failed: %w", err)
+		return err
 	}
 
 	web.WriteJSON(resp, http.StatusOK, w)
 	return nil
 }
 
-func (h *handlers) forgotPassword(w http.ResponseWriter, r *http.Request) error {
+func (h *handler) forgotPassword(w http.ResponseWriter, r *http.Request) error {
 	dctx, span := telemetry.NewSpan(r.Context(), "handler: forgotPassword")
 	defer span.End()
 
@@ -149,14 +148,14 @@ func (h *handlers) forgotPassword(w http.ResponseWriter, r *http.Request) error 
 
 	resp, err := h.service.ForgotPassword(dctx, req)
 	if err != nil {
-		return fmt.Errorf("'service.ForgotPassword' failed: %w", err)
+		return err
 	}
 
 	web.WriteJSON(resp, http.StatusOK, w)
 	return nil
 }
 
-func (h *handlers) resetPassword(w http.ResponseWriter, r *http.Request) error {
+func (h *handler) resetPassword(w http.ResponseWriter, r *http.Request) error {
 	dctx, span := telemetry.NewSpan(r.Context(), "handler: resetPassword")
 	defer span.End()
 
@@ -167,7 +166,7 @@ func (h *handlers) resetPassword(w http.ResponseWriter, r *http.Request) error {
 
 	resp, err := h.service.ResetPassword(dctx, req)
 	if err != nil {
-		return fmt.Errorf("'service.ResetPassword' failed: %w", err)
+		return err
 	}
 
 	web.WriteJSON(resp, http.StatusOK, w)

@@ -18,7 +18,8 @@ var (
 	ErrInvalidCredentials   = fmt.Errorf("%w: invalid email or password", errs.Unauthenticated)
 	ErrInvalidRefreshToken  = fmt.Errorf("%w: invalid refresh token", errs.Unauthenticated)
 
-	ErrTokenNotFound = fmt.Errorf("token %w", errs.NotFound)
+	ErrTokenNotFound      = fmt.Errorf("token %w", errs.NotFound)
+	ErrTokenAlreadyExists = fmt.Errorf("token %w", errs.AlreadyExists)
 )
 
 type User struct {

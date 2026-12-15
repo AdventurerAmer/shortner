@@ -1,4 +1,4 @@
-package analyticsrepo
+package analytics
 
 import (
 	"context"

@@ -14,7 +14,8 @@ type Infrastructure struct {
 }
 
 type Postgres struct {
-	URL string `koanf:"URL" validate:"required,url"`
+	AuthURL   string `koanf:"authURL" validate:"required,url"`
+	NotifyURL string `koanf:"notifyURL" validate:"required,url"`
 }
 
 type Cassandra struct {

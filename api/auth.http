@@ -1,4 +1,5 @@
-@baseUrl = http://localhost:3031
+@baseUrl = http://localhost:3032
+@email = alice@example.com
 @password = the fox jumped over the lazy dog
 @refresh_token = {{login.response.body.refresh}}
 @access_token = {{login.response.body.access}}
@@ -18,14 +19,14 @@ Content-Type: application/json
 POST {{baseUrl}}/v1/auth/register
 Content-Type: application/json
 
-{"handle": "alice", "email": "alice@example.com", "password": "{{password}}"}
+{"handle": "alice", "email": "{{email}}", "password": "{{password}}"}
 
 ### Log in
 # @name login
 POST {{baseUrl}}/v1/auth/login
 Content-Type: application/json
 
-{"email": "alice@example.com", "password": "{{password}}"}
+{"email": "{{email}}", "password": "{{password}}"}
 
 ### me
 # @name me
@@ -39,6 +40,28 @@ POST {{baseUrl}}/v1/auth/refresh
 Content-Type: application/json
 
 {"token": "{{refresh_token}}"}
+
+### send verification email
+# @name verify
+POST {{baseUrl}}/v1/auth/verify
+Content-Type: application/json
+
+{"email": "{{email}}"}
+
+### forgot password
+# @name forgot-password
+POST {{baseUrl}}/v1/auth/forgot-password
+Content-Type: application/json
+
+{"email": "{{email}}"}
+
+
+### reset password
+# @name reset-password
+POST {{baseUrl}}/v1/auth/reset-password
+Content-Type: application/json
+
+{"token": "pGPbmFjMmxS5vzz-SZRhe3v_4b0IzYBSZlkTGGrOhXc", "password": "{{password}}"}
 
 ### Logout
 # @name logout

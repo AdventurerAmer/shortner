@@ -1,4 +1,4 @@
-package urlmappingsrepo
+package urlmapping
 
 import (
 	"context"
@@ -19,7 +19,7 @@ type cassandraRepo struct {
 	cache    ports.Cache
 }
 
-func NewCassandra(session *gocql.Session, keyspace string, cache ports.Cache) ports.URLMappingsRepository {
+func NewCassandra(session *gocql.Session, keyspace string, cache ports.Cache) ports.URLMappingsStore {
 	return &cassandraRepo{session: session, keyspace: keyspace, cache: cache}
 }
 

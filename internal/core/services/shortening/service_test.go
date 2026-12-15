@@ -9,7 +9,7 @@ import (
 
 	"github.com/AdventurerAmer/shortner/config"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
-	"github.com/AdventurerAmer/shortner/internal/repos/urlmappingsrepo"
+	urlmappingstore "github.com/AdventurerAmer/shortner/internal/stores/urlmapping"
 	"github.com/AdventurerAmer/shortner/snowflake"
 	"github.com/AdventurerAmer/shortner/test"
 	"github.com/google/go-cmp/cmp"
@@ -38,10 +38,10 @@ func TestShorteningService_CassandraRepo(t *testing.T) {
 	// TODO: add migrations here
 
 	keyspace := cfg.Infra.Cassandra.Keyspace
-	repo := urlmappingsrepo.NewCassandra(cassandra.Session, keyspace, ports.NewCacheStub())
+	store := urlmappingstore.NewCassandra(cassandra.Session, keyspace, ports.NewCacheStub())
 
 	srvCfg := Config{
-		URLMappingRepo: repo,
+		Store:          store,
 		ShortURLPrefix: "",
 		IdGenerator:    snowflake.New("sa"),
 	}
@@ -69,7 +69,7 @@ func TestShorteningService_CassandraRepo(t *testing.T) {
 		parts := strings.Split(parsedURL.Path, "/")
 		alias := parts[len(parts)-1]
 
-		m, err := repo.Get(ctx, alias)
+		m, err := store.Get(ctx, alias)
 		if err != nil {
 			t.Skipf("failed to get url mapping: %+v", err)
 		}

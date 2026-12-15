@@ -10,14 +10,13 @@ import (
 	"time"
 
 	"github.com/AdventurerAmer/shortner/config"
-	"github.com/AdventurerAmer/shortner/infra"
 	"github.com/AdventurerAmer/shortner/internal/apps/web"
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
 	"github.com/AdventurerAmer/shortner/internal/core/services/auth"
 	authdb "github.com/AdventurerAmer/shortner/internal/db/auth"
 	"github.com/AdventurerAmer/shortner/internal/events"
 	"github.com/AdventurerAmer/shortner/internal/postgres"
-	"github.com/AdventurerAmer/shortner/internal/repos/authrepo"
+	authstore "github.com/AdventurerAmer/shortner/internal/stores/auth"
 	"github.com/AdventurerAmer/shortner/logging"
 )
 
@@ -42,22 +41,11 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 	sigCtx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 
-	var (
-		postgresCtx infra.Postgres
-		redisCtx    infra.Redis
-	)
-
-	inf, err := infra.New()
+	pool, err := postgres.Connect(sigCtx, cfg.Infra.Postgres.AuthURL)
 	if err != nil {
-		return fmt.Errorf("infra: %w", err)
+		return fmt.Errorf("postgres: %w", err)
 	}
-	inf.BindRedis(cfg.Infra.Redis, &redisCtx)
-	inf.BindPostgres(cfg.Infra.Postgres, &postgresCtx)
-
-	if err := inf.Start(sigCtx); err != nil {
-		return fmt.Errorf("infra: %w", err)
-	}
-	defer inf.Shutdown(context.Background())
+	defer pool.Close()
 
 	bus, err := events.Connect(cfg.Infra.Nats.URL, "auth", logger)
 	if err != nil {
@@ -65,7 +53,7 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 	}
 	defer bus.Close()
 
-	if err := postgres.Migrate(cfg.Infra.Postgres.URL, authdb.Migrations); err != nil {
+	if err := postgres.Migrate(cfg.Infra.Postgres.AuthURL, authdb.Migrations); err != nil {
 		return fmt.Errorf("migrate: %w", err)
 	}
 
@@ -79,27 +67,27 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 		return fmt.Errorf("read auth public private key: %w", err)
 	}
 
-	authRepo := authrepo.NewPostgres(postgresCtx.Pool)
+	store := authstore.NewPostgres(pool)
 
 	authServiceCfg := auth.Config{
 		Signer:     auth.NewSigner(authKey, 15*time.Minute),
 		RefreshTTL: 30 * 24 * time.Hour,
-		Store:      authRepo,
+		Store:      store,
 		Verification: auth.NewTokenManager(
-			cfg.Tokens.UserVerification.Secret,
-			authRepo, domain.TokenKindVerification, cfg.Tokens.UserVerification.ExpiresAfter),
+			"the fox jumped over the lazy dog",
+			store, domain.TokenKindVerification, 10*time.Minute),
 		PasswordReset: auth.NewTokenManager(
-			cfg.Tokens.UserPasswordReset.Secret,
-			authRepo, domain.TokenKindPasswordReset, cfg.Tokens.UserPasswordReset.ExpiresAfter),
+			"the fox jumped over the lazy dog",
+			store, domain.TokenKindPasswordReset, 10*time.Minute),
 	}
 	authService := auth.New(authServiceCfg)
 
 	h := newHandlers(authService)
 
 	srv := web.New(logger)
-	srv.AddCheck("postgres", postgresCtx.Pool.Ping)
+	srv.AddCheck("postgres", pool.Ping)
 
-	srv.Go("outbox relay", events.NewRelay(postgresCtx.Pool, bus, logger).Run)
+	srv.Go("outbox relay", events.NewRelay(pool, bus, logger).Run)
 
 	srv.Use(web.Logging())
 	srv.Use(web.Recover(cfg.Env))
@@ -120,5 +108,5 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 	srv.Handle("POST /v1/auth/forgot-password", h.forgotPassword)
 	srv.Handle("POST /v1/auth/reset-password", h.resetPassword)
 
-	return srv.Run(sigCtx, ":3031", 10*time.Second)
+	return srv.Run(sigCtx, ":3032", 10*time.Second)
 }

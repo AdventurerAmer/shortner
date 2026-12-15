@@ -13,7 +13,7 @@ import (
 	"github.com/AdventurerAmer/shortner/internal/apps/web"
 	"github.com/AdventurerAmer/shortner/internal/caches"
 	"github.com/AdventurerAmer/shortner/internal/core/services/redirecting"
-	"github.com/AdventurerAmer/shortner/internal/repos/urlmappingsrepo"
+	urlmappingstore "github.com/AdventurerAmer/shortner/internal/stores/urlmapping"
 	"github.com/AdventurerAmer/shortner/logging"
 )
 
@@ -58,12 +58,12 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 
 	redisCache := caches.NewRedis(redisCtx.Client)
 
-	URLMappingRepo := urlmappingsrepo.NewCassandra(
+	store := urlmappingstore.NewCassandra(
 		cassandraCtx.Session,
 		cfg.Infra.Cassandra.Keyspace,
 		redisCache)
 
-	redirectingCfg := redirecting.Config{URLMappingRepo: URLMappingRepo}
+	redirectingCfg := redirecting.Config{Store: store}
 	service := redirecting.New(redirectingCfg)
 
 	handlers := newHandlers(service)
@@ -77,5 +77,5 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 
 	srv.Handle("GET /v1/redirect/{alias}", handlers.redirect)
 
-	return srv.Run(sigCtx, ":3032", 10*time.Second)
+	return srv.Run(sigCtx, ":3035", 10*time.Second)
 }

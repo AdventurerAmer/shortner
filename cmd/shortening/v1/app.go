@@ -2,7 +2,6 @@ package v1
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 	"os"
 	"os/signal"
@@ -14,7 +13,7 @@ import (
 	"github.com/AdventurerAmer/shortner/internal/apps/web"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
 	"github.com/AdventurerAmer/shortner/internal/core/services/shortening"
-	"github.com/AdventurerAmer/shortner/internal/repos/urlmappingsrepo"
+	urlmappingstore "github.com/AdventurerAmer/shortner/internal/stores/urlmapping"
 	"github.com/AdventurerAmer/shortner/logging"
 	"github.com/AdventurerAmer/shortner/snowflake"
 )
@@ -27,8 +26,7 @@ func Run() int {
 		return 1
 	}
 
-	serviceCfg := &cfg.Services.Shortening
-	logger := cfg.NewLogger().With(slog.String("service", serviceCfg.Name))
+	logger := cfg.NewLogger().With(slog.String("service", "shortening"))
 
 	if err := run(cfg, logger); err != nil {
 		logger.Error("run failed", "error", err)
@@ -55,17 +53,13 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 	}
 	defer inf.Shutdown(context.Background())
 
-	urlmappingsRepo := urlmappingsrepo.NewCassandra(cassandraCtx.Session, cfg.Infra.Cassandra.Keyspace, ports.NewCacheStub())
+	store := urlmappingstore.NewCassandra(cassandraCtx.Session, cfg.Infra.Cassandra.Keyspace, ports.NewCacheStub())
 
 	idGenerator := snowflake.New("sa")
-	proto := "https"
-	if cfg.Env == config.EnvLocal {
-		proto = "http"
-	}
-	shortURLPrefix := fmt.Sprintf("%s://%s/", proto, cfg.App.Domain)
+	shortURLPrefix := "http://localhost"
 	shorteningCfg := shortening.Config{
 		ShortURLPrefix: shortURLPrefix,
-		URLMappingRepo: urlmappingsRepo,
+		Store:          store,
 		IdGenerator:    idGenerator,
 	}
 	service := shortening.New(shorteningCfg)
@@ -81,5 +75,5 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 
 	srv.Handle("POST /v1/shorten", h.shorten)
 
-	return srv.Run(sigCtx, ":3033", 10*time.Second)
+	return srv.Run(sigCtx, ":3036", 10*time.Second)
 }

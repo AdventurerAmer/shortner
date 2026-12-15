@@ -13,7 +13,7 @@ import (
 	"github.com/AdventurerAmer/shortner/internal/apps/web"
 	"github.com/AdventurerAmer/shortner/internal/caches"
 	"github.com/AdventurerAmer/shortner/internal/core/services/analytics"
-	"github.com/AdventurerAmer/shortner/internal/repos/analyticsrepo"
+	analyticsstore "github.com/AdventurerAmer/shortner/internal/stores/analytics"
 	"github.com/AdventurerAmer/shortner/logging"
 )
 
@@ -59,10 +59,10 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 	redisCache := caches.NewRedis(redisCtx.Client)
 
 	ttl := cfg.Constants.AnalyticClicksCacheTTL
-	analyticClicksRepo := analyticsrepo.NewClickHouse(
+	store := analyticsstore.NewClickHouse(
 		cfg.Infra.ClickHouse.Database, clickHouseCtx.Conn, redisCache, ttl)
 
-	analyticsCfg := analytics.Config{AnalyticClicksRepo: analyticClicksRepo}
+	analyticsCfg := analytics.Config{Store: store}
 	service := analytics.New(analyticsCfg)
 
 	srv := web.New(logger)
@@ -75,5 +75,5 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 	h := newHandlers(service)
 	srv.Handle("GET /v1/analytics/{alias}", h.getAnalytic)
 
-	return srv.Run(sigCtx, ":3034", 10*time.Second)
+	return srv.Run(sigCtx, ":3031", 10*time.Second)
 }

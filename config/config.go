@@ -11,21 +11,16 @@ import (
 	"github.com/AdventurerAmer/shortner/errs"
 	"github.com/AdventurerAmer/shortner/logging"
 	"github.com/joho/godotenv"
-	"github.com/knadh/koanf/parsers/yaml"
 	"github.com/knadh/koanf/providers/env/v2"
-	"github.com/knadh/koanf/providers/file"
 	"github.com/knadh/koanf/v2"
 )
 
 type Config struct {
 	Env           Env            `koanf:"env" validate:"required,oneof=local staging production"`
-	App           App            `koanf:"app"`
 	Infra         Infrastructure `koanf:"infrastructure"`
 	Observability Observability  `koanf:"observability"`
 	Services      Services       `koanf:"services"`
 	Mailer        Mailer         `koanf:"mailer"`
-	Auth          Auth           `koanf:"auth"`
-	Tokens        Tokens         `koanf:"tokens"`
 	Constants     Constants      `koanf:"constants"`
 }
 
@@ -48,11 +43,7 @@ func Load() (*Config, error) {
 	k := koanf.New(delim)
 
 	if err := godotenv.Load(envFile); err != nil {
-		return nil, fmt.Errorf("failed to load env vars: %w", err)
-	}
-
-	if err := k.Load(file.Provider("config.yaml"), yaml.Parser()); err != nil {
-		return nil, fmt.Errorf("failed to load config.yaml: %w", err)
+		return nil, fmt.Errorf("load env file %q: %w", envFile, err)
 	}
 
 	envPrefix := "SHORTNER."
@@ -80,7 +71,7 @@ func Load() (*Config, error) {
 	}
 
 	if err := k.Load(env.Provider(delim, envOpt), nil); err != nil {
-		return nil, fmt.Errorf("failed to parse env vars: %w", err)
+		return nil, fmt.Errorf("parse env vars: %w", err)
 	}
 
 	unmarshalConf := koanf.UnmarshalConf{
@@ -88,7 +79,7 @@ func Load() (*Config, error) {
 	}
 	var cfg Config
 	if err := k.UnmarshalWithConf("", &cfg, unmarshalConf); err != nil {
-		return nil, fmt.Errorf("failed to unmarshal config: %w", err)
+		return nil, fmt.Errorf("unmarshal: %w", err)
 	}
 
 	setDefaults(&cfg)
@@ -103,14 +94,6 @@ func Load() (*Config, error) {
 func setDefaults(cfg *Config) {
 	if cfg.Env == "" {
 		cfg.Env = EnvLocal
-	}
-
-	if cfg.App.Name == "" {
-		cfg.App.Name = "Shortner"
-	}
-
-	if cfg.App.Version == "" {
-		cfg.App.Version = "0.1.0"
 	}
 
 	if cfg.Observability.Logging.Level == "" {
@@ -141,13 +124,6 @@ func setDefaults(cfg *Config) {
 	if cfg.Observability.HealthChecks.Timeout == 0 {
 		cfg.Observability.HealthChecks.Timeout = 5 * time.Second
 	}
-
-	setServiceDefaults(&cfg.Services.Auth)
-	setServiceDefaults(&cfg.Services.Shortening)
-	setServiceDefaults(&cfg.Services.Redirecting)
-	setServiceDefaults(&cfg.Services.Analytics)
-	setServiceDefaults(&cfg.Services.Notify)
-	setServiceDefaults(&cfg.Services.Clicks)
 }
 
 func snakeCaseToCamelCase(s string) string {

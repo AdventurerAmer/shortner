@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/AdventurerAmer/shortner/async/goorch"
+	"github.com/AdventurerAmer/shortner/internal/async/goorch"
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
 	"github.com/AdventurerAmer/shortner/logging"
 	"github.com/avast/retry-go"

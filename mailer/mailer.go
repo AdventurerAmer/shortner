@@ -1,7 +1,7 @@
 package mailer
 
 import (
-	"fmt"
+	"context"
 
 	"github.com/AdventurerAmer/shortner/config"
 	"gopkg.in/gomail.v2"
@@ -26,16 +26,24 @@ type Message struct {
 	Body    string
 }
 
-func (m *Mailer) Send(mail Message) error {
+func (m *Mailer) Send(ctx context.Context, mail Message) error {
 	msg := gomail.NewMessage()
 	msg.SetHeader("From", m.from)
 	msg.SetHeader("To", mail.To)
 	msg.SetHeader("Subject", mail.Subject)
 	msg.SetBody("text/html", mail.Body)
 
-	if err := m.dialer.DialAndSend(msg); err != nil {
-		return fmt.Errorf("'dialer.DialAndSend' failed: %w", err)
-	}
+	errCh := make(chan error)
 
-	return nil
+	go func() {
+		err := m.dialer.DialAndSend(msg)
+		errCh <- err
+	}()
+
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case err := <-errCh:
+		return err
+	}
 }

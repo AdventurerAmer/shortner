@@ -1,4 +1,4 @@
-package analyticsrepo
+package analytics
 
 import (
 	"context"
@@ -22,7 +22,7 @@ type clickHouseRepo struct {
 	ttl      time.Duration
 }
 
-func NewClickHouse(database string, conn clickhouse.Conn, cache ports.Cache, ttl time.Duration) ports.AnalyticsRepository {
+func NewClickHouse(database string, conn clickhouse.Conn, cache ports.Cache, ttl time.Duration) ports.AnalyticsStore {
 	return &clickHouseRepo{database: database, conn: conn, cache: cache, ttl: ttl}
 }
 

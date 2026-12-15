@@ -10,7 +10,7 @@ import (
 )
 
 type Config struct {
-	URLMappingRepo ports.URLMappingsRepository
+	Store ports.URLMappingsStore
 }
 
 type service struct {
@@ -32,7 +32,7 @@ func (srv *service) Redirect(ctx context.Context, req ports.RedirectRequest) (po
 		return ports.RedirectResponse{}, fmt.Errorf("validation failed: %w", err)
 	}
 
-	mapping, err := srv.URLMappingRepo.Get(dctx, req.Alias)
+	mapping, err := srv.Store.Get(dctx, req.Alias)
 	if err != nil {
 		span.RecordError(err)
 		return ports.RedirectResponse{}, fmt.Errorf("'URLMappingRepo.Get' failed: %w", err)

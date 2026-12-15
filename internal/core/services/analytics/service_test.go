@@ -10,7 +10,7 @@ import (
 	"github.com/AdventurerAmer/shortner/errs"
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
-	"github.com/AdventurerAmer/shortner/internal/repos/analyticsrepo"
+	analyticsstore "github.com/AdventurerAmer/shortner/internal/stores/analytics"
 	"github.com/AdventurerAmer/shortner/snowflake"
 	"github.com/AdventurerAmer/shortner/test"
 	"github.com/google/go-cmp/cmp"
@@ -43,10 +43,10 @@ func TestAnalyticsService_ClickHouseRepo(t *testing.T) {
 	// TODO: add migrations here
 
 	database := cfg.Infra.ClickHouse.Database
-	repo := analyticsrepo.NewClickHouse(database, clickHouse.Conn, ports.NewCacheStub(), time.Second)
+	store := analyticsstore.NewClickHouse(database, clickHouse.Conn, ports.NewCacheStub(), time.Second)
 
 	srvCfg := Config{
-		AnalyticClicksRepo: repo,
+		Store: store,
 	}
 	service := &service{
 		Config: srvCfg,
@@ -64,7 +64,7 @@ func TestAnalyticsService_ClickHouseRepo(t *testing.T) {
 			Clicks: 1,
 		}
 		alias := analytic.Alias
-		if err := repo.Put(ctx, uuid.NewString(), alias, time.Now()); err != nil {
+		if err := store.Put(ctx, uuid.NewString(), alias, time.Now()); err != nil {
 			t.Skipf("failed to create analytic: %+v", err)
 		}
 

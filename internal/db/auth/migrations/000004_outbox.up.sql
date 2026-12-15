@@ -9,7 +9,6 @@ CREATE TABLE outbox (
     published_at  timestamptz
 );
 
--- The relay only ever asks for the rows that still wait, oldest first.
 CREATE INDEX outbox_waiting_idx ON outbox (id) WHERE published_at IS NULL;
 
 COMMIT;

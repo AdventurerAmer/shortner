@@ -1,4 +1,4 @@
-package urlmappingsrepo
+package urlmapping
 
 import (
 	"context"
