@@ -9,7 +9,6 @@ import (
 
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
 	urlmappingstore "github.com/AdventurerAmer/shortner/internal/stores/urlmapping"
-	"github.com/AdventurerAmer/shortner/snowflake"
 	"github.com/AdventurerAmer/shortner/test"
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
@@ -25,29 +24,20 @@ func TestShorteningService_CassandraRepo(t *testing.T) {
 	// 	t.Fatal(err)
 	// }
 
-	// TODO: add migrations here
+	store := urlmappingstore.NewCassandra(session, ports.NewCacheStub())
 
-	keyspace := "shortner"
-	store := urlmappingstore.NewCassandra(session, keyspace, ports.NewCacheStub())
-
-	srvCfg := Config{
-		Store:          store,
-		ShortURLPrefix: "",
-		IdGenerator:    snowflake.New("sa"),
-	}
-	service := &service{
-		Config: srvCfg,
-	}
+	cfg := Config{Store: store}
+	service := New(cfg)
 
 	t.Run("ShortenSucceedsForValidInput", func(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 		defer cancel()
 
 		req := ports.ShortenURLRequest{
+			UserId:  uuid.New(),
 			LongURL: "https://www.example.com/examples/1234",
 		}
-		userId := uuid.NewString()
-		resp, err := service.Shorten(ctx, userId, req)
+		resp, err := service.Shorten(ctx, req)
 		if err != nil {
 			t.Fatalf("expected no error, got %+v", err)
 		}

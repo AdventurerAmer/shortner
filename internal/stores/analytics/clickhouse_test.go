@@ -11,7 +11,6 @@ import (
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
 	"github.com/AdventurerAmer/shortner/logging"
-	"github.com/AdventurerAmer/shortner/snowflake"
 	"github.com/AdventurerAmer/shortner/test"
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
@@ -48,10 +47,8 @@ func TestClickhouseAnalyticRepo(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 		defer cancel()
 
-		idGen := snowflake.New(uuid.NewString())
-
 		expected := &domain.Analytic{
-			Alias:  idGen.Next(),
+			Alias:  uuid.NewString(),
 			Clicks: 1,
 		}
 
@@ -80,10 +77,8 @@ func TestClickhouseAnalyticRepo(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
 
-		idGen := snowflake.New(uuid.NewString())
-
 		expected := &domain.Analytic{
-			Alias:  idGen.Next(),
+			Alias:  uuid.NewString(),
 			Clicks: 1,
 		}
 		alias := expected.Alias
@@ -113,8 +108,7 @@ func TestClickhouseAnalyticRepo(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
 
-		idGen := snowflake.New(uuid.NewString())
-		alias := idGen.Next()
+		alias := uuid.NewString()
 		eventId := uuid.NewString()
 		if err := repo.Put(ctx, eventId, alias, time.Now().UTC()); err != nil {
 			t.Skipf("'repo.Put' failed: %+v", err)

@@ -2,28 +2,32 @@ package ports
 
 import (
 	"context"
-	"time"
+	"fmt"
 
+	"github.com/AdventurerAmer/shortner/errs"
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
+	"github.com/google/uuid"
 )
+
+var ErrURLMappingAlreadyExists = fmt.Errorf("url mapping %w", errs.AlreadyExists)
+var ErrURLMappingNotFound = fmt.Errorf("url mapping %w", errs.NotFound)
 
 type URLMappingsStore interface {
 	Create(ctx context.Context, mapping *domain.URLMapping) error
 	Get(ctx context.Context, alias string) (*domain.URLMapping, error)
-	Delete(ctx context.Context, alias string) error
 }
 
 type ShorteningService interface {
-	Shorten(ctx context.Context, userId string, req ShortenURLRequest) (ShortenURLResponse, error)
+	Shorten(ctx context.Context, req ShortenURLRequest) (ShortenURLResponse, error)
 }
 
 type ShortenURLRequest struct {
-	LongURL string `json:"longURL" validate:"required,url"`
+	UserId  uuid.UUID `json:"uuid" validate:"required,uuid"`
+	LongURL string    `json:"longURL" validate:"required,url"`
 }
 
 type ShortenURLResponse struct {
-	CreatedAt time.Time `json:"createdAt"`
-	ShortURL  string    `json:"shortURL"`
+	ShortURL string `json:"shortURL"`
 }
 
 type RedirectingService interface {
@@ -31,7 +35,7 @@ type RedirectingService interface {
 }
 
 type RedirectRequest struct {
-	Alias string `json:"alias" validate:"required,len=9"`
+	Alias string `json:"alias" validate:"required,len=13"`
 }
 
 type RedirectResponse struct {

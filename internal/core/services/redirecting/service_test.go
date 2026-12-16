@@ -8,7 +8,6 @@ import (
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
 	urlmappingstore "github.com/AdventurerAmer/shortner/internal/stores/urlmapping"
-	"github.com/AdventurerAmer/shortner/snowflake"
 	"github.com/AdventurerAmer/shortner/test"
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
@@ -26,36 +25,27 @@ func TestRedirectingService_CassandraRepo(t *testing.T) {
 
 	// TODO: add migrations here
 
-	keyspace := "shortner"
-	store := urlmappingstore.NewCassandra(session, keyspace, ports.NewCacheStub())
+	store := urlmappingstore.NewCassandra(session, ports.NewCacheStub())
 
-	srvCfg := Config{
-		Store: store,
-	}
-	service := &service{
-		Config: srvCfg,
-	}
+	cfg := Config{Store: store}
+	service := New(cfg)
+
 	t.Run("RedirectSucceedsForValidInput", func(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 		defer cancel()
 
-		shard := "sa"
-		idGenerator := snowflake.New(shard)
-
-		m := &domain.URLMapping{
-			Alias:     idGenerator.Next(),
-			LongURL:   "www.example.com/examples",
+		m := domain.URLMapping{
+			Alias:     uuid.NewString(),
+			UserId:    uuid.New(),
+			LongURL:   "www.example.com/example/123",
 			CreatedAt: time.Now().UTC(),
-			UserId:    uuid.NewString(),
 		}
 
-		if err := store.Create(ctx, m); err != nil {
+		if err := store.Create(ctx, &m); err != nil {
 			t.Skipf("failed to create url mapping: %+v", err)
 		}
 
-		req := ports.RedirectRequest{
-			Alias: m.Alias,
-		}
+		req := ports.RedirectRequest{Alias: m.Alias}
 		resp, err := service.Redirect(ctx, req)
 		if err != nil {
 			t.Errorf("expected no error, got %+v", err)

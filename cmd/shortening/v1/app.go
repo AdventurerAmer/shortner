@@ -13,11 +13,11 @@ import (
 	"github.com/AdventurerAmer/shortner/internal/apps/web"
 	"github.com/AdventurerAmer/shortner/internal/cassandra"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
+	"github.com/AdventurerAmer/shortner/internal/core/services/auth"
 	"github.com/AdventurerAmer/shortner/internal/core/services/shortening"
 	urlmappingdb "github.com/AdventurerAmer/shortner/internal/db/urlmapping"
 	urlmappingstore "github.com/AdventurerAmer/shortner/internal/stores/urlmapping"
 	"github.com/AdventurerAmer/shortner/logging"
-	"github.com/AdventurerAmer/shortner/snowflake"
 )
 
 func Run() int {
@@ -48,22 +48,24 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 	}
 	defer session.Close()
 
-	store := urlmappingstore.NewCassandra(session, "shortner", ports.NewCacheStub())
+	store := urlmappingstore.NewCassandra(session, ports.NewCacheStub())
 
 	if err := cassandra.Migrate(cfg.Infra.Cassandra.URL, urlmappingdb.Migrations); err != nil {
 		return fmt.Errorf("migrate: %w", err)
 	}
 
-	idGenerator := snowflake.New("sa")
-	shortURLPrefix := "http://localhost"
+	authPupKey, err := auth.ReadPublicKey("./secrets/auth/ed25519.pub.pem")
+	if err != nil {
+		return fmt.Errorf("read auth public private key: %w", err)
+	}
+
 	shorteningCfg := shortening.Config{
-		ShortURLPrefix: shortURLPrefix,
-		Store:          store,
-		IdGenerator:    idGenerator,
+		URLPrefix: fmt.Sprintf("%s/v1/redirect", cfg.Services.RedirectingURL),
+		Store:     store,
+		NodeId:    "s1",
 	}
 	service := shortening.New(shorteningCfg)
-
-	h := NewHandlers(service)
+	h := newHandler(service)
 
 	srv := web.New(logger)
 	srv.AddCheck("cassandra", func(ctx context.Context) error {
@@ -73,6 +75,9 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 	srv.Use(web.Logging())
 	srv.Use(web.Recover(cfg.Env))
 	srv.Use(web.Timeout(2 * time.Second))
+
+	authed := web.Authed(auth.NewVerifier(authPupKey))
+	srv.Use(authed)
 
 	srv.Handle("POST /v1/shorten", h.shorten)
 

@@ -48,6 +48,7 @@ services:
 
   clickhouse:
     image: clickhouse/clickhouse-server:25.8-alpine
+    container_name: shortner-clickhouse
     restart: unless-stopped
     environment:
       - CLICKHOUSE_DB=analytics
@@ -61,6 +62,14 @@ services:
     ports:
       - "8123:8123" # HTTP
       - "9000:9000" # Native
+    volumes:
+      - ./deploy/clickhouse:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: [ "CMD", "wget", "--spider", "-q", "http://localhost:8123/ping" ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
 
   redis:
     image: redis:8-alpine

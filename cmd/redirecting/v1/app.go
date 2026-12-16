@@ -51,7 +51,7 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 	if err := cassandra.Migrate(cfg.Infra.Cassandra.URL, urlmappingdb.Migrations); err != nil {
 		return fmt.Errorf("migrate: %w", err)
 	}
-	
+
 	rdb, err := redis.Connect(sigCtx, cfg.Infra.Redis.URL)
 	if err != nil {
 		return fmt.Errorf("redis: %w", err)
@@ -59,12 +59,12 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 
 	defer func() { _ = rdb.Close() }()
 
-	store := urlmappingstore.NewCassandra(session, "shortner", caches.NewRedis(rdb))
+	store := urlmappingstore.NewCassandra(session, caches.NewRedis(rdb))
 
 	redirectingCfg := redirecting.Config{Store: store}
 	service := redirecting.New(redirectingCfg)
 
-	handlers := newHandlers(service)
+	handlers := newHandler(service)
 
 	srv := web.New(logger)
 	srv.AddCheck("cassandra", func(ctx context.Context) error {

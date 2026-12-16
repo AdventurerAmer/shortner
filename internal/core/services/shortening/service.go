@@ -2,56 +2,66 @@ package shortening
 
 import (
 	"context"
+	"encoding/base64"
+	"encoding/binary"
 	"fmt"
 	"time"
 
 	"github.com/AdventurerAmer/shortner/errs"
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
-	"github.com/AdventurerAmer/shortner/snowflake"
 	"github.com/AdventurerAmer/shortner/telemetry"
 )
 
 type Config struct {
-	ShortURLPrefix string
-	Store          ports.URLMappingsStore
-	IdGenerator    *snowflake.Generator
+	Store     ports.URLMappingsStore
+	NodeId    string
+	URLPrefix string
 }
 
 type service struct {
 	Config
+	snowflake *Snowflake
 }
 
 func New(cfg Config) ports.ShorteningService {
 	return &service{
-		Config: cfg,
+		Config:    cfg,
+		snowflake: NewSnowflake(),
 	}
 }
 
-func (srv *service) Shorten(ctx context.Context, userId string, req ports.ShortenURLRequest) (ports.ShortenURLResponse, error) {
-	dctx, span := telemetry.NewSpan(ctx, "Shortening Service: Shorten")
+func (srv *service) Shorten(ctx context.Context, req ports.ShortenURLRequest) (ports.ShortenURLResponse, error) {
+	dctx, span := telemetry.NewSpan(ctx, "shortening service: shorten")
 	defer span.End()
 
-	// TODO: check if userId is valid
 	if err := errs.Validate(&req); err != nil {
 		span.RecordError(err)
-		return ports.ShortenURLResponse{}, fmt.Errorf("validation failed: %w", err)
+		return ports.ShortenURLResponse{}, err
 	}
-	alias := srv.IdGenerator.Next()
-	mapping := &domain.URLMapping{
-		Alias:     alias,
+
+	m := domain.URLMapping{
+		Alias:     srv.NextAlias(),
+		UserId:    req.UserId,
 		LongURL:   req.LongURL,
 		CreatedAt: time.Now().UTC(),
-		UserId:    userId,
 	}
-	if err := srv.Store.Create(dctx, mapping); err != nil {
+	if err := srv.Store.Create(dctx, &m); err != nil {
 		span.RecordError(err)
-		return ports.ShortenURLResponse{}, fmt.Errorf("'URLMappingRepo.Create' failed: %w", err)
+		return ports.ShortenURLResponse{}, err
 	}
-	shortURL := srv.ShortURLPrefix + alias
-	resp := ports.ShortenURLResponse{
-		CreatedAt: mapping.CreatedAt,
-		ShortURL:  shortURL,
-	}
+	shortURL := fmt.Sprintf("%s/%s", srv.URLPrefix, m.Alias)
+	resp := ports.ShortenURLResponse{ShortURL: shortURL}
 	return resp, nil
+}
+
+func (srv *service) NextAlias() string {
+	snowflake := srv.snowflake.NextInt64()
+	return srv.NodeId + encode(snowflake)
+}
+
+func encode(snowflake int64) string {
+	buf := make([]byte, 8)
+	binary.BigEndian.PutUint64(buf, uint64(snowflake))
+	return base64.RawURLEncoding.EncodeToString(buf)
 }

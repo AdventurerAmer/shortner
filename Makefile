@@ -83,7 +83,7 @@ PHONY: analytics-migrate-create analytics-migrate-up analytics-migrate-down\
 analytics-migrate-version analytics-migrate-force
 
 analytics-migrate-create:
-	@migrate create -ext cql -dir $(ANALYTICS_MIGRATIONS_PATH) -seq $(NAME)
+	@migrate create -ext sql -dir $(ANALYTICS_MIGRATIONS_PATH) -seq $(NAME)
 
 analytics-migrate-up:
 	@migrate -path $(ANALYTICS_MIGRATIONS_PATH) -database $(ANALYTICS_URL) up

@@ -10,7 +10,6 @@ import (
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
 	analyticsstore "github.com/AdventurerAmer/shortner/internal/stores/analytics"
-	"github.com/AdventurerAmer/shortner/snowflake"
 	"github.com/AdventurerAmer/shortner/test"
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
@@ -36,11 +35,8 @@ func TestAnalyticsService_ClickHouseRepo(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 		defer cancel()
 
-		shard := "sa"
-		idGen := snowflake.New(shard)
-
 		analytic := &domain.Analytic{
-			Alias:  idGen.Next(),
+			Alias:  uuid.NewString(),
 			Clicks: 1,
 		}
 		alias := analytic.Alias
@@ -48,9 +44,7 @@ func TestAnalyticsService_ClickHouseRepo(t *testing.T) {
 			t.Skipf("failed to create analytic: %+v", err)
 		}
 
-		req := ports.GetAnalyticRequest{
-			Alias: analytic.Alias,
-		}
+		req := ports.GetAnalyticRequest{Alias: analytic.Alias}
 		resp, err := service.Get(ctx, req)
 		if err != nil {
 			if errors.Is(err, errs.NotFound) {

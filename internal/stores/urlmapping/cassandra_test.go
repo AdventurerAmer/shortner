@@ -26,9 +26,7 @@ func TestCassandraURLMappingRepo(t *testing.T) {
 	session := test.Cassandra(ctx, t)
 	defer session.Close()
 
-	// TODO: add migrations here...
-	keyspace := "shortner"
-	repo := NewCassandra(session, keyspace, ports.NewCacheStub())
+	repo := NewCassandra(session, ports.NewCacheStub())
 
 	exampleURL := "www.example.com/examples"
 
@@ -37,7 +35,7 @@ func TestCassandraURLMappingRepo(t *testing.T) {
 		defer cancel()
 
 		expected := &domain.URLMapping{
-			UserId:    uuid.NewString(),
+			UserId:    uuid.New(),
 			CreatedAt: time.Now().UTC(),
 			Alias:     uuid.NewString(),
 			LongURL:   exampleURL,
@@ -61,7 +59,7 @@ func TestCassandraURLMappingRepo(t *testing.T) {
 
 	t.Run("GetSucceedsForValidInput", func(t *testing.T) {
 		expected := &domain.URLMapping{
-			UserId:    uuid.NewString(),
+			UserId:    uuid.New(),
 			CreatedAt: time.Now().UTC(),
 			Alias:     uuid.NewString(),
 			LongURL:   exampleURL,
@@ -77,30 +75,6 @@ func TestCassandraURLMappingRepo(t *testing.T) {
 
 		if !cmp.Equal(expected, got, cmpopts.EquateApproxTime(time.Second)) {
 			t.Errorf("expected %+v, got %+v, diff %+v", expected, got, cmp.Diff(expected, got))
-		}
-	})
-
-	t.Run("DeleteSucceedsForValidInput", func(t *testing.T) {
-		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-		defer cancel()
-
-		expected := &domain.URLMapping{
-			UserId:    uuid.NewString(),
-			CreatedAt: time.Now().UTC(),
-			Alias:     uuid.NewString(),
-			LongURL:   exampleURL,
-		}
-		if err := repo.Create(ctx, expected); err != nil {
-			t.Skipf("failed to create url mapping: %+v", err)
-		}
-
-		if err := repo.Delete(ctx, expected.Alias); err != nil {
-			t.Fatalf("expected no error, got %+v", err)
-		}
-
-		_, err := repo.Get(ctx, expected.Alias)
-		if err == nil || !errors.Is(err, errs.NotFound) {
-			t.Fatalf("expected a not found error, got %+v", err)
 		}
 	})
 }

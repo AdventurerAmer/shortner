@@ -7,20 +7,17 @@ import (
 	"github.com/AdventurerAmer/shortner/internal/apps/web"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
 	"github.com/AdventurerAmer/shortner/telemetry"
-	"github.com/google/uuid"
 )
 
-type handlers struct {
+type handler struct {
 	service ports.ShorteningService
 }
 
-func NewHandlers(service ports.ShorteningService) *handlers {
-	return &handlers{
-		service: service,
-	}
+func newHandler(service ports.ShorteningService) *handler {
+	return &handler{service: service}
 }
 
-func (h *handlers) shorten(w http.ResponseWriter, r *http.Request) error {
+func (h *handler) shorten(w http.ResponseWriter, r *http.Request) error {
 	dctx, span := telemetry.NewSpan(r.Context(), "handler: shorten")
 	defer span.End()
 
@@ -29,8 +26,9 @@ func (h *handlers) shorten(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	userId := uuid.NewString() // @Temprary: using uuid for now...
-	resp, err := h.service.Shorten(dctx, userId, req)
+	req.UserId = web.UserId(dctx)
+
+	resp, err := h.service.Shorten(dctx, req)
 	if err != nil {
 		return fmt.Errorf("shorten: %w", err)
 	}
