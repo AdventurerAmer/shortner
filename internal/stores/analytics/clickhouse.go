@@ -10,8 +10,8 @@ import (
 	"github.com/AdventurerAmer/shortner/errs"
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
+	"github.com/AdventurerAmer/shortner/internal/platform/telemetry"
 	"github.com/AdventurerAmer/shortner/logging"
-	"github.com/AdventurerAmer/shortner/telemetry"
 	"github.com/ClickHouse/clickhouse-go/v2"
 )
 

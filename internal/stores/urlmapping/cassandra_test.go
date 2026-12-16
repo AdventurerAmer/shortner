@@ -9,7 +9,8 @@ import (
 	"github.com/AdventurerAmer/shortner/errs"
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
-	"github.com/AdventurerAmer/shortner/test"
+	urlmappingdb "github.com/AdventurerAmer/shortner/internal/db/urlmapping"
+	"github.com/AdventurerAmer/shortner/internal/platform/cassandra"
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
 	"github.com/google/uuid"
@@ -18,14 +19,7 @@ import (
 func TestCassandraURLMappingRepo(t *testing.T) {
 	t.Parallel()
 
-	if err := test.ChangeToRootDir(); err != nil {
-		t.Fatal(err)
-	}
-
-	ctx := context.Background()
-	session := test.Cassandra(ctx, t)
-	defer session.Close()
-
+	session := cassandra.NewTestContainer(t, urlmappingdb.Migrations)
 	repo := NewCassandra(session, ports.NewCacheStub())
 
 	exampleURL := "www.example.com/examples"
@@ -35,10 +29,10 @@ func TestCassandraURLMappingRepo(t *testing.T) {
 		defer cancel()
 
 		expected := &domain.URLMapping{
-			UserId:    uuid.New(),
-			CreatedAt: time.Now().UTC(),
 			Alias:     uuid.NewString(),
+			UserId:    uuid.New(),
 			LongURL:   exampleURL,
+			CreatedAt: time.Now().UTC(),
 		}
 		if err := repo.Create(ctx, expected); err != nil {
 			t.Fatalf("expected no error, got %+v", nil)
@@ -59,16 +53,16 @@ func TestCassandraURLMappingRepo(t *testing.T) {
 
 	t.Run("GetSucceedsForValidInput", func(t *testing.T) {
 		expected := &domain.URLMapping{
-			UserId:    uuid.New(),
-			CreatedAt: time.Now().UTC(),
 			Alias:     uuid.NewString(),
+			UserId:    uuid.New(),
 			LongURL:   exampleURL,
+			CreatedAt: time.Now().UTC(),
 		}
-		if err := repo.Create(ctx, expected); err != nil {
+		if err := repo.Create(t.Context(), expected); err != nil {
 			t.Skipf("failed to create url mapping: %+v", err)
 		}
 
-		got, err := repo.Get(ctx, expected.Alias)
+		got, err := repo.Get(t.Context(), expected.Alias)
 		if err != nil {
 			t.Fatalf("expected no error, got %+v", err)
 		}

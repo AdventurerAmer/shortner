@@ -10,12 +10,12 @@ import (
 	"time"
 
 	"github.com/AdventurerAmer/shortner/config"
-	"github.com/AdventurerAmer/shortner/internal/apps/web"
-	"github.com/AdventurerAmer/shortner/internal/cassandra"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
 	"github.com/AdventurerAmer/shortner/internal/core/services/auth"
 	"github.com/AdventurerAmer/shortner/internal/core/services/shortening"
 	urlmappingdb "github.com/AdventurerAmer/shortner/internal/db/urlmapping"
+	"github.com/AdventurerAmer/shortner/internal/platform/cassandra"
+	"github.com/AdventurerAmer/shortner/internal/platform/web"
 	urlmappingstore "github.com/AdventurerAmer/shortner/internal/stores/urlmapping"
 	"github.com/AdventurerAmer/shortner/logging"
 )

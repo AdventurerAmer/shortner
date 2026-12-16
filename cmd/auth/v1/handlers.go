@@ -3,19 +3,17 @@ package v1
 import (
 	"net/http"
 
-	"github.com/AdventurerAmer/shortner/internal/apps/web"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
-	"github.com/AdventurerAmer/shortner/telemetry"
+	"github.com/AdventurerAmer/shortner/internal/platform/web"
+	"github.com/AdventurerAmer/shortner/internal/platform/telemetry"
 )
 
 type handler struct {
 	service ports.AuthService
 }
 
-func newHandlers(service ports.AuthService) *handler {
-	return &handler{
-		service: service,
-	}
+func newHandler(service ports.AuthService) *handler {
+	return &handler{service: service}
 }
 
 func (h *handler) register(w http.ResponseWriter, r *http.Request) error {
@@ -32,7 +30,7 @@ func (h *handler) register(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	web.WriteJSON(resp, http.StatusOK, w)
+	web.WriteJSON(resp, http.StatusCreated, w)
 	return nil
 }
 

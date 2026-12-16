@@ -9,8 +9,9 @@ import (
 	"github.com/AdventurerAmer/shortner/errs"
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
+	analyicsdb "github.com/AdventurerAmer/shortner/internal/db/analytics"
+	"github.com/AdventurerAmer/shortner/internal/platform/clickhouse"
 	analyticsstore "github.com/AdventurerAmer/shortner/internal/stores/analytics"
-	"github.com/AdventurerAmer/shortner/test"
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
 	"github.com/google/uuid"
@@ -19,17 +20,11 @@ import (
 func TestAnalyticsService_ClickHouseRepo(t *testing.T) {
 	t.Parallel()
 
-	ctx := context.Background()
-
-	conn := test.ClickHouse(ctx, t)
+	conn := clickhouse.NewTestContainer(t, analyicsdb.Migrations)
 	store := analyticsstore.NewClickHouse(conn, ports.NewCacheStub(), time.Second)
 
-	srvCfg := Config{
-		Store: store,
-	}
-	service := &service{
-		Config: srvCfg,
-	}
+	cfg := Config{Store: store}
+	service := New(cfg)
 
 	t.Run("GetSucceedsForValidInput", func(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Second)

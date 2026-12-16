@@ -10,8 +10,7 @@ import (
 
 	"github.com/AdventurerAmer/shortner/errs"
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
-	"github.com/AdventurerAmer/shortner/internal/events"
-	"github.com/AdventurerAmer/shortner/mailer"
+	"github.com/AdventurerAmer/shortner/internal/mailer"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -21,7 +20,7 @@ type handler struct {
 	mailer    *mailer.Mailer
 }
 
-func (h *handler) onUserCreated(ctx context.Context, _ pgx.Tx, e events.Event) error {
+func (h *handler) onUserCreated(ctx context.Context, _ pgx.Tx, e domain.Event) error {
 	if err := errs.Validate(e); err != nil {
 		return err
 	}
@@ -40,7 +39,7 @@ func (h *handler) onUserCreated(ctx context.Context, _ pgx.Tx, e events.Event) e
 	return h.verifyUser(ctx, payload.Handle, payload.Email, t, expiresAt)
 }
 
-func (h *handler) onUserVerification(ctx context.Context, _ pgx.Tx, e events.Event) error {
+func (h *handler) onUserVerification(ctx context.Context, _ pgx.Tx, e domain.Event) error {
 	if err := errs.Validate(e); err != nil {
 		return err
 	}
@@ -57,7 +56,7 @@ func (h *handler) onUserVerification(ctx context.Context, _ pgx.Tx, e events.Eve
 	return h.verifyUser(ctx, payload.Handle, payload.Email, payload.Token, payload.ExpiresAt)
 }
 
-func (h *handler) onPasswordReset(ctx context.Context, _ pgx.Tx, e events.Event) error {
+func (h *handler) onPasswordReset(ctx context.Context, _ pgx.Tx, e domain.Event) error {
 	if err := errs.Validate(e); err != nil {
 		return err
 	}

@@ -10,7 +10,7 @@ import (
 	"github.com/AdventurerAmer/shortner/errs"
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
-	"github.com/AdventurerAmer/shortner/telemetry"
+	"github.com/AdventurerAmer/shortner/internal/platform/telemetry"
 )
 
 type Config struct {
@@ -60,8 +60,8 @@ func (srv *service) NextAlias() string {
 	return srv.NodeId + encode(snowflake)
 }
 
-func encode(snowflake int64) string {
+func encode(snowflake uint64) string {
 	buf := make([]byte, 8)
-	binary.BigEndian.PutUint64(buf, uint64(snowflake))
+	binary.BigEndian.PutUint64(buf, snowflake)
 	return base64.RawURLEncoding.EncodeToString(buf)
 }

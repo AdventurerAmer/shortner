@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/AdventurerAmer/shortner/internal/core/domain"
 	"github.com/AdventurerAmer/shortner/logging"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -23,7 +24,7 @@ var retryAfter = []time.Duration{
 	15 * time.Second,
 }
 
-type Handler func(ctx context.Context, tx pgx.Tx, e Event) error
+type Handler func(ctx context.Context, tx pgx.Tx, e domain.Event) error
 
 type Consumer struct {
 	bus     *Bus
@@ -67,7 +68,7 @@ func (c *Consumer) Run(ctx context.Context) error {
 	}
 }
 
-func (c *Consumer) Handle(ctx context.Context, e Event) (fresh bool, err error) {
+func (c *Consumer) Handle(ctx context.Context, e domain.Event) (fresh bool, err error) {
 	err = pgx.BeginFunc(ctx, c.pool, func(tx pgx.Tx) error {
 		const query = `
 			INSERT INTO processed_events(consumer, event_id)
@@ -121,7 +122,7 @@ func (c *Consumer) deliver(ctx context.Context, msg jetstream.Msg) {
 	}
 
 	logger := c.logger.With("seq", meta.Sequence.Stream, "delivery", meta.NumDelivered)
-	e, err := Decode(msg.Data())
+	e, err := domain.DecodeEvent(msg.Data())
 	if err != nil {
 		// Nobody will ever be able to read this one. Trying again can't help.
 		logger.ErrorContext(ctx, "events: parked, can't be read", "error", err)

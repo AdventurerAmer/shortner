@@ -10,10 +10,11 @@ import (
 	"time"
 
 	"github.com/AdventurerAmer/shortner/config"
-	"github.com/AdventurerAmer/shortner/internal/apps/web"
-	"github.com/AdventurerAmer/shortner/internal/clickhouse"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
 	"github.com/AdventurerAmer/shortner/internal/core/services/analytics"
+	analyicsdb "github.com/AdventurerAmer/shortner/internal/db/analytics"
+	"github.com/AdventurerAmer/shortner/internal/platform/clickhouse"
+	"github.com/AdventurerAmer/shortner/internal/platform/web"
 	analyticsstore "github.com/AdventurerAmer/shortner/internal/stores/analytics"
 	"github.com/AdventurerAmer/shortner/logging"
 )
@@ -44,6 +45,10 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 		return fmt.Errorf("click house: %w", err)
 	}
 	defer func() { _ = conn.Close() }()
+
+	if err := clickhouse.Migrate(cfg.Infra.ClickHouse.URL, analyicsdb.Migrations); err != nil {
+		return fmt.Errorf("migrate: %w", err)
+	}
 
 	store := analyticsstore.NewClickHouse(conn, ports.NewCacheStub(), 5*time.Minute)
 

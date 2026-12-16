@@ -21,7 +21,6 @@ type Config struct {
 	Observability Observability  `koanf:"observability"`
 	Services      Services       `koanf:"services"`
 	Mailer        Mailer         `koanf:"mailer"`
-	Constants     Constants      `koanf:"constants"`
 }
 
 func (cfg *Config) NewLogger() *logging.Logger {

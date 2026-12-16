@@ -8,7 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/AdventurerAmer/shortner/telemetry"
+	"github.com/AdventurerAmer/shortner/internal/platform/telemetry"
 )
 
 func ReadJSON(r *http.Request, v any) error {

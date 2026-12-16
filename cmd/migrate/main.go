@@ -6,14 +6,14 @@ import (
 	"os"
 
 	"github.com/AdventurerAmer/shortner/config"
-	"github.com/AdventurerAmer/shortner/internal/cassandra"
-	"github.com/AdventurerAmer/shortner/internal/clickhouse"
 	analyticsdb "github.com/AdventurerAmer/shortner/internal/db/analytics"
 	authdb "github.com/AdventurerAmer/shortner/internal/db/auth"
 	notifydb "github.com/AdventurerAmer/shortner/internal/db/notify"
 	urlmappingdb "github.com/AdventurerAmer/shortner/internal/db/urlmapping"
+	"github.com/AdventurerAmer/shortner/internal/platform/cassandra"
+	"github.com/AdventurerAmer/shortner/internal/platform/clickhouse"
 
-	"github.com/AdventurerAmer/shortner/internal/postgres"
+	"github.com/AdventurerAmer/shortner/internal/platform/postgres"
 )
 
 func main() {

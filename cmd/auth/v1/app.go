@@ -10,12 +10,12 @@ import (
 	"time"
 
 	"github.com/AdventurerAmer/shortner/config"
-	"github.com/AdventurerAmer/shortner/internal/apps/web"
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
 	"github.com/AdventurerAmer/shortner/internal/core/services/auth"
 	authdb "github.com/AdventurerAmer/shortner/internal/db/auth"
 	"github.com/AdventurerAmer/shortner/internal/events"
-	"github.com/AdventurerAmer/shortner/internal/postgres"
+	"github.com/AdventurerAmer/shortner/internal/platform/postgres"
+	"github.com/AdventurerAmer/shortner/internal/platform/web"
 	authstore "github.com/AdventurerAmer/shortner/internal/stores/auth"
 	"github.com/AdventurerAmer/shortner/logging"
 )
@@ -82,7 +82,7 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 	}
 	authService := auth.New(authServiceCfg)
 
-	h := newHandlers(authService)
+	h := newHandler(authService)
 
 	srv := web.New(logger)
 	srv.AddCheck("postgres", pool.Ping)

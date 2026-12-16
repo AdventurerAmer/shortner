@@ -15,21 +15,21 @@ const (
 
 type Snowflake struct {
 	mu            sync.Mutex
-	lastTimestamp int64
-	sequenceNum   int64
+	lastTimestamp uint64
+	sequenceNum   uint64
 }
 
 func NewSnowflake() *Snowflake {
 	return &Snowflake{
-		lastTimestamp: time.Now().UnixMilli(),
+		lastTimestamp: uint64(time.Now().UnixMilli()),
 	}
 }
 
-func (s *Snowflake) NextInt64() int64 {
+func (s *Snowflake) NextInt64() uint64 {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	timestamp := time.Now().UnixMilli()
+	timestamp := uint64(time.Now().UnixMilli())
 	if timestamp < s.lastTimestamp {
 		timestamp = s.lastTimestamp
 	}
@@ -38,7 +38,7 @@ func (s *Snowflake) NextInt64() int64 {
 		if s.sequenceNum == 0 {
 			// Wait until next millisecond
 			for timestamp <= s.lastTimestamp {
-				timestamp = time.Now().UnixMilli()
+				timestamp = uint64(time.Now().UnixMilli())
 			}
 		}
 	} else {

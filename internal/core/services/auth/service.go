@@ -16,7 +16,7 @@ import (
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
 	"github.com/AdventurerAmer/shortner/internal/events"
-	"github.com/AdventurerAmer/shortner/internal/postgres"
+	"github.com/AdventurerAmer/shortner/internal/platform/postgres"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -86,7 +86,7 @@ func (s *Service) Register(ctx context.Context, req ports.RegisterRequest) (port
 			return fmt.Errorf("marshal event: %w", err)
 		}
 
-		e := events.Event{
+		e := domain.Event{
 			UserId:  u.Id,
 			Type:    domain.UserCreatedV1,
 			Payload: payload,
@@ -272,7 +272,7 @@ func (srv *Service) SendVerification(ctx context.Context, req ports.SendVerifica
 			return fmt.Errorf("'json.Marshal' failed: %w", err)
 		}
 
-		if err := events.Add(tctx, postgres.TxFromContext(tctx), events.Event{
+		if err := events.Add(tctx, postgres.TxFromContext(tctx), domain.Event{
 			Type:    domain.UserVerifitedV1,
 			Payload: payload,
 		}); err != nil {
@@ -317,7 +317,7 @@ func (srv *Service) ForgotPassword(ctx context.Context, req ports.ForgotPassword
 			return fmt.Errorf("'json.Marshal' failed: %w", err)
 		}
 
-		if err := events.Add(tctx, postgres.TxFromContext(tctx), events.Event{
+		if err := events.Add(tctx, postgres.TxFromContext(tctx), domain.Event{
 			Type:    domain.PasswordResetV1,
 			Payload: payload,
 		}); err != nil {

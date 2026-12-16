@@ -10,12 +10,11 @@ import (
 	"time"
 
 	"github.com/AdventurerAmer/shortner/config"
-	"github.com/AdventurerAmer/shortner/internal/apps/web"
-	"github.com/AdventurerAmer/shortner/internal/caches"
-	"github.com/AdventurerAmer/shortner/internal/cassandra"
 	"github.com/AdventurerAmer/shortner/internal/core/services/redirecting"
 	urlmappingdb "github.com/AdventurerAmer/shortner/internal/db/urlmapping"
-	"github.com/AdventurerAmer/shortner/internal/redis"
+	"github.com/AdventurerAmer/shortner/internal/platform/cassandra"
+	"github.com/AdventurerAmer/shortner/internal/platform/redis"
+	"github.com/AdventurerAmer/shortner/internal/platform/web"
 	urlmappingstore "github.com/AdventurerAmer/shortner/internal/stores/urlmapping"
 	"github.com/AdventurerAmer/shortner/logging"
 )
@@ -59,7 +58,7 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 
 	defer func() { _ = rdb.Close() }()
 
-	store := urlmappingstore.NewCassandra(session, caches.NewRedis(rdb))
+	store := urlmappingstore.NewCassandra(session, redis.NewCache(rdb))
 
 	redirectingCfg := redirecting.Config{Store: store}
 	service := redirecting.New(redirectingCfg)

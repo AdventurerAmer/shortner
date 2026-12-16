@@ -1,17 +1,28 @@
 package domain
 
 import (
+	"encoding/json"
 	"time"
+
+	"github.com/google/uuid"
 )
 
-type Topic string
+type Event struct {
+	Id        uuid.UUID `json:"id"`
+	Type      string    `json:"type"`
+	UserId    uuid.UUID `json:"userId"`
+	CreatedAt time.Time `json:"createdAt"`
+	Payload   []byte    `json:"payload"`
+}
 
-const (
-	ClicksTopic Topic = "clicks"
-)
+func (e Event) Encode() ([]byte, error) {
+	return json.Marshal(e)
+}
 
-type ClickEvent struct {
-	Id        string    `json:"id"`
-	Alias     string    `json:"alias"`
-	Timestamp time.Time `json:"timestamp"`
+func DecodeEvent(data []byte) (Event, error) {
+	var e Event
+	if err := json.Unmarshal(data, &e); err != nil {
+		return Event{}, err
+	}
+	return e, nil
 }

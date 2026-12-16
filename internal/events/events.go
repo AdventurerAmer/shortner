@@ -2,14 +2,13 @@ package events
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"sync/atomic"
 	"time"
 
-	"github.com/google/uuid"
+	"github.com/AdventurerAmer/shortner/internal/core/domain"
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 )
@@ -76,34 +75,14 @@ func (b *Bus) stream(ctx context.Context) error {
 	return nil
 }
 
-func (b *Bus) publish(ctx context.Context, e Event) error {
+func (b *Bus) publish(ctx context.Context, e domain.Event) error {
 	if err := b.stream(ctx); err != nil {
 		return err
 	}
-	data, err := e.encode()
+	data, err := e.Encode()
 	if err != nil {
 		return err
 	}
 	_, err = b.js.Publish(ctx, e.Type, data, jetstream.WithMsgID(e.Id.String()))
 	return err
-}
-
-type Event struct {
-	Id        uuid.UUID `json:"id"`
-	Type      string    `json:"type"`
-	UserId    uuid.UUID `json:"userId"`
-	CreatedAt time.Time `json:"createdAt"`
-	Payload   []byte    `json:"payload"`
-}
-
-func (e Event) encode() ([]byte, error) {
-	return json.Marshal(e)
-}
-
-func Decode(data []byte) (Event, error) {
-	var e Event
-	if err := json.Unmarshal(data, &e); err != nil {
-		return Event{}, err
-	}
-	return e, nil
 }

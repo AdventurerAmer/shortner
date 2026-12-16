@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"github.com/AdventurerAmer/shortner/config"
-	"github.com/AdventurerAmer/shortner/internal/apps/web"
-	"github.com/AdventurerAmer/shortner/internal/clickhouse"
+	"github.com/AdventurerAmer/shortner/internal/platform/clickhouse"
+	"github.com/AdventurerAmer/shortner/internal/platform/web"
 	"github.com/AdventurerAmer/shortner/logging"
 )
 

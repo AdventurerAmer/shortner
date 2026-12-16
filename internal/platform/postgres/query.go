@@ -23,3 +23,11 @@ func Exec(ctx context.Context, pool *pgxpool.Pool, query string, args ...any) (p
 	}
 	return tx.Exec(ctx, query, args...)
 }
+
+func Query(ctx context.Context, pool *pgxpool.Pool, query string, args ...any) (pgx.Rows, error) {
+	tx := TxFromContext(ctx)
+	if tx == nil {
+		return pool.Query(ctx, query, args...)
+	}
+	return tx.Query(ctx, query, args...)
+}

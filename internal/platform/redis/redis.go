@@ -18,19 +18,3 @@ func Connect(ctx context.Context, url string) (*redis.Client, error) {
 	}
 	return client, nil
 }
-
-func Disconnect(ctx context.Context, client *redis.Client) error {
-	errCh := make(chan error)
-	go func() {
-		if err := client.Close(); err != nil {
-			errCh <- fmt.Errorf("close: %w", err)
-		}
-		errCh <- nil
-	}()
-	select {
-	case <-ctx.Done():
-		return ctx.Err()
-	case err := <-errCh:
-		return err
-	}
-}

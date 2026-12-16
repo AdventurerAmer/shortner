@@ -10,6 +10,7 @@ services:
       - "5432:5432"
     volumes:
       - ./deploy/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - pgdata:/var/lib/postgresql
     healthcheck:
       test: [ "CMD", "pg_isready", "-h", "localhost", "-U", "shortner", "-d", "auth" ]
       interval: 2s
@@ -27,6 +28,8 @@ services:
       MAX_HEAP_SIZE: 512M
       HEAP_NEWSIZE: 128M
       CASSANDRA_CLUSTER_NAME: shortner
+    volumes:
+      - cassandra-data:/var/lib/cassandra
     healthcheck:
       # Reliable readiness check – waits until CQL is accepting queries
       test: [ "CMD-SHELL", "cqlsh -e 'DESCRIBE KEYSPACES' || exit 1" ]
@@ -47,7 +50,7 @@ services:
     command: cqlsh cassandra -f /init.cql
 
   clickhouse:
-    image: clickhouse/clickhouse-server:25.8-alpine
+    image: clickhouse/clickhouse-server:26.8-alpine
     container_name: shortner-clickhouse
     restart: unless-stopped
     environment:
@@ -63,13 +66,13 @@ services:
       - "8123:8123" # HTTP
       - "9000:9000" # Native
     volumes:
-      - ./deploy/clickhouse:/docker-entrypoint-initdb.d:ro
+      - clickhouse-data:/var/lib/clickhouse
     healthcheck:
-      test: [ "CMD", "wget", "--spider", "-q", "http://localhost:8123/ping" ]
-      interval: 10s
+      test: [ "CMD", "clickhouse-client", "--query", "SELECT 1" ]
+      interval: 5s
       timeout: 5s
       retries: 10
-      start_period: 30s
+      start_period: 20s
 
   redis:
     image: redis:8-alpine
@@ -92,6 +95,8 @@ services:
     ports:
       - "4222:4222"
       - "8222:8222"
+    volumes:
+      - nats-data:/data/jetstream
     healthcheck:
       test: [ "CMD", "wget", "-qO-", "http://localhost:8222/healthz" ]
       interval: 2s
@@ -155,3 +160,9 @@ services:
       timeout: 5s
       retries: 3
       start_period: 5s
+
+volumes:
+  pgdata:
+  cassandra-data:
+  clickhouse-data:
+  nats-data:

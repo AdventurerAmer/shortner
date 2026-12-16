@@ -11,13 +11,13 @@ import (
 	"time"
 
 	"github.com/AdventurerAmer/shortner/config"
-	"github.com/AdventurerAmer/shortner/internal/apps/web"
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
 	notifydb "github.com/AdventurerAmer/shortner/internal/db/notify"
 	"github.com/AdventurerAmer/shortner/internal/events"
-	"github.com/AdventurerAmer/shortner/internal/postgres"
+	"github.com/AdventurerAmer/shortner/internal/mailer"
+	"github.com/AdventurerAmer/shortner/internal/platform/postgres"
+	"github.com/AdventurerAmer/shortner/internal/platform/web"
 	"github.com/AdventurerAmer/shortner/logging"
-	"github.com/AdventurerAmer/shortner/mailer"
 )
 
 func Run(templates *template.Template) int {

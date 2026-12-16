@@ -7,13 +7,18 @@ import (
 	"fmt"
 	"net/url"
 	"strconv"
+	"testing"
 	"time"
 
 	gocql "github.com/apache/cassandra-gocql-driver/v2"
 	"github.com/golang-migrate/migrate/v4"
 	_ "github.com/golang-migrate/migrate/v4/database/cassandra"
 	"github.com/golang-migrate/migrate/v4/source/iofs"
+	"github.com/testcontainers/testcontainers-go"
+	"github.com/testcontainers/testcontainers-go/modules/cassandra"
 )
+
+const Image = "cassandra:5.0.8"
 
 func Connect(ctx context.Context, dsn string) (*gocql.Session, error) {
 	url, err := url.Parse(dsn)
@@ -73,4 +78,30 @@ func Ping(ctx context.Context, session *gocql.Session) error {
 	query := session.Query(stmt).Consistency(gocql.One)
 	var releaseVersion string
 	return query.ScanContext(ctx, &releaseVersion)
+}
+
+func NewTestContainer(t *testing.T, fs embed.FS) *gocql.Session {
+	t.Helper()
+
+	ctr, err := cassandra.Run(t.Context(), Image)
+	if err != nil {
+		t.Fatalf("cassandra container run: %+v", err)
+	}
+
+	testcontainers.CleanupContainer(t, ctr)
+	dsn, err := ctr.ConnectionHost(t.Context())
+	if err != nil {
+		t.Fatalf("cassandra container conn host: %+v", err)
+	}
+	cluster := gocql.NewCluster(dsn)
+	session, err := cluster.CreateSession()
+	if err != nil {
+		t.Fatalf("cassandra container conn host: %+v", err)
+	}
+
+	if err := Migrate(dsn, fs); err != nil {
+		t.Fatalf("cassandra container migrate: %+v", err)
+	}
+
+	return session
 }

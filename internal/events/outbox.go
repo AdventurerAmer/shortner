@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/AdventurerAmer/shortner/internal/core/domain"
 	"github.com/AdventurerAmer/shortner/logging"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -15,7 +16,7 @@ const (
 	relayEvery = 5 * time.Second
 )
 
-func Add(ctx context.Context, tx pgx.Tx, e Event) error {
+func Add(ctx context.Context, tx pgx.Tx, e domain.Event) error {
 	query := `
 		INSERT INTO outbox(user_id, type, payload)
 		VALUES($1, $2, $3)
@@ -102,10 +103,11 @@ func (r *Relay) drain(ctx context.Context) (int, error) {
 		if err != nil {
 			return err
 		}
-		batch, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (e Event, err error) {
+		coll := func(row pgx.CollectableRow) (e domain.Event, err error) {
 			err = row.Scan(&e.Id, &e.UserId, &e.Type, &e.Payload, &e.CreatedAt)
 			return e, err
-		})
+		}
+		batch, err := pgx.CollectRows(rows, coll)
 		if err != nil {
 			return err
 		}

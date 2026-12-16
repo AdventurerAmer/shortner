@@ -8,22 +8,16 @@ import (
 	"time"
 
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
+	urlmappingdb "github.com/AdventurerAmer/shortner/internal/db/urlmapping"
+	"github.com/AdventurerAmer/shortner/internal/platform/cassandra"
 	urlmappingstore "github.com/AdventurerAmer/shortner/internal/stores/urlmapping"
-	"github.com/AdventurerAmer/shortner/test"
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
 	"github.com/google/uuid"
 )
 
 func TestShorteningService_CassandraRepo(t *testing.T) {
-	ctx := context.Background()
-	session := test.Cassandra(ctx, t)
-	defer session.Close()
-
-	// if err := cassandraMigratorv1.Run(ctx, &cassandra); err != nil {
-	// 	t.Fatal(err)
-	// }
-
+	session := cassandra.NewTestContainer(t, urlmappingdb.Migrations)
 	store := urlmappingstore.NewCassandra(session, ports.NewCacheStub())
 
 	cfg := Config{Store: store}

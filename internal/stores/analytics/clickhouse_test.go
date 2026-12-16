@@ -1,17 +1,15 @@
 package analytics
 
 import (
-	"context"
 	"errors"
 	"testing"
 	"time"
 
-	"github.com/AdventurerAmer/shortner/config"
 	"github.com/AdventurerAmer/shortner/errs"
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
-	"github.com/AdventurerAmer/shortner/logging"
-	"github.com/AdventurerAmer/shortner/test"
+	analyicsdb "github.com/AdventurerAmer/shortner/internal/db/analytics"
+	"github.com/AdventurerAmer/shortner/internal/platform/clickhouse"
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
 	"github.com/google/uuid"
@@ -20,32 +18,11 @@ import (
 func TestClickhouseAnalyticRepo(t *testing.T) {
 	t.Parallel()
 
-	if err := test.ChangeToRootDir(); err != nil {
-		t.Fatal(err)
-	}
-
-	cfg, err := config.Load()
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	logger := logging.New(
-		logging.WithLocalEnv(cfg.Env == config.EnvLocal),
-		logging.WithFormat(cfg.Observability.Logging.Format),
-		logging.WithLevel(cfg.Observability.Logging.Level),
-		logging.WithAddSource(*cfg.Observability.Logging.AddSource),
-	)
-	ctx := logging.Set(context.Background(), logger)
-
-	conn := test.ClickHouse(ctx, t)
-
+	conn := clickhouse.NewTestContainer(t, analyicsdb.Migrations)
 	repo := NewClickHouse(conn, ports.NewCacheStub(), time.Second)
 
 	t.Run("GetSucceedsForValidInput", func(t *testing.T) {
 		t.Parallel()
-
-		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-		defer cancel()
 
 		expected := &domain.Analytic{
 			Alias:  uuid.NewString(),
@@ -55,11 +32,11 @@ func TestClickhouseAnalyticRepo(t *testing.T) {
 		eventId := uuid.NewString()
 		alias := expected.Alias
 		createdAt := time.Now().UTC()
-		if err := repo.Put(ctx, eventId, alias, createdAt); err != nil {
+		if err := repo.Put(t.Context(), eventId, alias, createdAt); err != nil {
 			t.Skipf("'repo.Put' failed: %+v", err)
 		}
 
-		got, err := repo.Get(ctx, expected.Alias)
+		got, err := repo.Get(t.Context(), expected.Alias)
 		if err != nil {
 			if errors.Is(err, errs.NotFound) {
 				t.Fatalf("expected no error, got %+v", err)
@@ -74,23 +51,20 @@ func TestClickhouseAnalyticRepo(t *testing.T) {
 	t.Run("PutSucceedsForValidInput", func(t *testing.T) {
 		t.Parallel()
 
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-		defer cancel()
-
 		expected := &domain.Analytic{
 			Alias:  uuid.NewString(),
 			Clicks: 1,
 		}
 		alias := expected.Alias
-		if err := repo.Put(ctx, uuid.NewString(), alias, time.Now().UTC()); err != nil {
+		if err := repo.Put(t.Context(), uuid.NewString(), alias, time.Now().UTC()); err != nil {
 			t.Skipf("'repo.Put' failed: %+v", err)
 		}
 
-		if err := repo.Put(ctx, uuid.NewString(), alias, time.Now().UTC()); err != nil {
+		if err := repo.Put(t.Context(), uuid.NewString(), alias, time.Now().UTC()); err != nil {
 			t.Skipf("'repo.Put' failed: %+v", err)
 		}
 
-		got, err := repo.Get(ctx, expected.Alias)
+		got, err := repo.Get(t.Context(), expected.Alias)
 		if err != nil {
 			if errors.Is(err, errs.NotFound) {
 				t.Fatalf("expected no error, got %+v", err)
@@ -105,16 +79,13 @@ func TestClickhouseAnalyticRepo(t *testing.T) {
 	t.Run("DeleteSucceedsForValidInput", func(t *testing.T) {
 		t.Parallel()
 
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-		defer cancel()
-
 		alias := uuid.NewString()
 		eventId := uuid.NewString()
-		if err := repo.Put(ctx, eventId, alias, time.Now().UTC()); err != nil {
+		if err := repo.Put(t.Context(), eventId, alias, time.Now().UTC()); err != nil {
 			t.Skipf("'repo.Put' failed: %+v", err)
 		}
 
-		if err := repo.Delete(ctx, eventId); err != nil {
+		if err := repo.Delete(t.Context(), eventId); err != nil {
 			t.Fatalf("expected no error, got %+v", err)
 		}
 	})

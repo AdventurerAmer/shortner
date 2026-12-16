@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/AdventurerAmer/shortner/internal/apps/web"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
-	"github.com/AdventurerAmer/shortner/telemetry"
+	"github.com/AdventurerAmer/shortner/internal/platform/telemetry"
+	"github.com/AdventurerAmer/shortner/internal/platform/web"
 )
 
 type handler struct {
