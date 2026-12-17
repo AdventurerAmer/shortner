@@ -31,6 +31,24 @@ func (p *Postgres) Add(ctx context.Context, e domain.Event) error {
 	return err
 }
 
+func (p *Postgres) WaitForNotification(ctx context.Context, wake chan<- struct{}) error {
+	err := p.pool.AcquireFunc(ctx, func(c *pgxpool.Conn) error {
+		if _, err := c.Exec(ctx, "LISTEN outbox"); err != nil {
+			return err
+		}
+		for {
+			if _, err := c.Conn().WaitForNotification(ctx); err != nil {
+				return err
+			}
+			select {
+			case wake <- struct{}{}:
+			default:
+			}
+		}
+	})
+	return err
+}
+
 func (p *Postgres) Claim(ctx context.Context, count int) ([]domain.Event, error) {
 	const query = `
 		SELECT id, user_id, type, payload, created_at FROM outbox
@@ -56,4 +74,10 @@ func (p *Postgres) Publish(ctx context.Context, eventIds []uuid.UUID) error {
 	const query = `UPDATE outbox SET published_at = now() WHERE id = ANY($1)`
 	_, err := postgres.Exec(ctx, p.pool, query, eventIds)
 	return err
+}
+
+func (p *Postgres) WithTx(
+	ctx context.Context,
+	do func(context context.Context) error) error {
+	return postgres.WithTx(ctx, p.pool, do)
 }

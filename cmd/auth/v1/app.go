@@ -13,10 +13,11 @@ import (
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
 	"github.com/AdventurerAmer/shortner/internal/core/services/auth"
 	authdb "github.com/AdventurerAmer/shortner/internal/db/auth"
-	"github.com/AdventurerAmer/shortner/internal/events"
+	"github.com/AdventurerAmer/shortner/internal/platform/nats"
 	"github.com/AdventurerAmer/shortner/internal/platform/postgres"
 	"github.com/AdventurerAmer/shortner/internal/platform/web"
 	authstore "github.com/AdventurerAmer/shortner/internal/stores/auth"
+	"github.com/AdventurerAmer/shortner/internal/stores/outbox"
 	"github.com/AdventurerAmer/shortner/logging"
 )
 
@@ -51,7 +52,7 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 		return fmt.Errorf("migrate: %w", err)
 	}
 
-	bus, err := events.Connect(cfg.Infra.Nats.URL, "auth", logger)
+	bus, err := nats.Connect(cfg.Infra.Nats.URL, "auth", logger)
 	if err != nil {
 		return err
 	}
@@ -70,9 +71,10 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 	store := authstore.NewPostgres(pool)
 
 	authServiceCfg := auth.Config{
+		Outbox:     outbox.NewPostgres(pool),
+		Store:      store,
 		Signer:     auth.NewSigner(authKey, 15*time.Minute),
 		RefreshTTL: 30 * 24 * time.Hour,
-		Store:      store,
 		Verification: auth.NewTokenManager(
 			"the fox jumped over the lazy dog",
 			store, domain.TokenKindVerification, 10*time.Minute),
@@ -87,7 +89,7 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 	srv := web.New(logger)
 	srv.AddCheck("postgres", pool.Ping)
 
-	srv.Go("outbox relay", events.NewRelay(pool, bus, logger).Run)
+	srv.Go("outbox relay", nats.NewRelay(outbox.NewPostgres(pool), bus, logger).Run)
 
 	srv.Use(web.Logging())
 	srv.Use(web.Recover(cfg.Env))

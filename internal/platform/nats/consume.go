@@ -1,13 +1,13 @@
-package events
+package nats
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
+	"github.com/AdventurerAmer/shortner/internal/core/ports"
 	"github.com/AdventurerAmer/shortner/logging"
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/nats-io/nats.go/jetstream"
 )
 
@@ -24,11 +24,11 @@ var retryAfter = []time.Duration{
 	15 * time.Second,
 }
 
-type Handler func(ctx context.Context, tx pgx.Tx, e domain.Event) error
+type Handler func(ctx context.Context, e domain.Event) error
 
 type Consumer struct {
 	bus     *Bus
-	pool    *pgxpool.Pool
+	store   ports.ProcessedEventsStore
 	name    string
 	subject string
 	handle  Handler
@@ -37,7 +37,7 @@ type Consumer struct {
 
 func NewConsumer(
 	bus *Bus,
-	pool *pgxpool.Pool,
+	store ports.ProcessedEventsStore,
 	name string,
 	subject string,
 	handle Handler,
@@ -45,7 +45,7 @@ func NewConsumer(
 ) *Consumer {
 	return &Consumer{
 		bus:     bus,
-		pool:    pool,
+		store:   store,
 		name:    name,
 		subject: subject,
 		handle:  handle,
@@ -69,19 +69,15 @@ func (c *Consumer) Run(ctx context.Context) error {
 }
 
 func (c *Consumer) Handle(ctx context.Context, e domain.Event) (fresh bool, err error) {
-	err = pgx.BeginFunc(ctx, c.pool, func(tx pgx.Tx) error {
-		const query = `
-			INSERT INTO processed_events(consumer, event_id)
-			VALUES ($1, $2) ON CONFLICT DO NOTHING
-		`
-		tag, err := tx.Exec(ctx, query, c.name, e.Id)
+	err = c.store.WithTx(ctx, func(tctx context.Context) error {
+		fresh, err = c.store.Process(tctx, c.name, e.Id)
 		if err != nil {
-			return err
+			return fmt.Errorf("process: %w", err)
 		}
-		if fresh = tag.RowsAffected() == 1; !fresh {
+		if !fresh {
 			return nil
 		}
-		return c.handle(ctx, tx, e)
+		return c.handle(tctx, e)
 	})
 	return fresh && err == nil, err
 }

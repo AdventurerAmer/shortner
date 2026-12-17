@@ -23,7 +23,7 @@ func Run() int {
 		return 1
 	}
 
-	logger := cfg.NewLogger().With(slog.String("service", "clicks"))
+	logger := cfg.NewLogger().With(slog.String("service", "worker"))
 
 	// analyticsRepo := analyticsrepo.NewClickHouse(
 	// 	cfg.Infra.ClickHouse.Database, clickHouseCtx.Conn, ports.NewCacheStub(), time.Second)
@@ -84,7 +84,7 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 
 	conn, err := clickhouse.Connect(sigCtx, cfg.Infra.ClickHouse.URL)
 	if err != nil {
-		return fmt.Errorf("click house: %w", err)
+		return fmt.Errorf("clickhouse: %w", err)
 	}
 	defer func() { _ = conn.Close() }()
 

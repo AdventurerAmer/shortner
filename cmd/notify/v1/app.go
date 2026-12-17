@@ -13,10 +13,11 @@ import (
 	"github.com/AdventurerAmer/shortner/config"
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
 	notifydb "github.com/AdventurerAmer/shortner/internal/db/notify"
-	"github.com/AdventurerAmer/shortner/internal/events"
 	"github.com/AdventurerAmer/shortner/internal/mailer"
+	"github.com/AdventurerAmer/shortner/internal/platform/nats"
 	"github.com/AdventurerAmer/shortner/internal/platform/postgres"
 	"github.com/AdventurerAmer/shortner/internal/platform/web"
+	"github.com/AdventurerAmer/shortner/internal/stores/processedevents"
 	"github.com/AdventurerAmer/shortner/logging"
 )
 
@@ -53,7 +54,9 @@ func run(cfg *config.Config, logger *logging.Logger, templates *template.Templat
 		return fmt.Errorf("migrations failed: %w", err)
 	}
 
-	bus, err := events.Connect(cfg.Infra.Nats.URL, "notify", logger)
+	store := processedevents.NewPostgres(pool)
+
+	bus, err := nats.Connect(cfg.Infra.Nats.URL, "notify", logger)
 	if err != nil {
 		return err
 	}
@@ -69,16 +72,16 @@ func run(cfg *config.Config, logger *logging.Logger, templates *template.Templat
 	srv.AddCheck("postgres", pool.Ping)
 	srv.AddCheck("nats", bus.Ping)
 
-	srv.Go("user created consumer", events.NewConsumer(
-		bus, pool, "user-created", domain.UserCreatedV1, h.onUserCreated, logger,
+	srv.Go("user created consumer", nats.NewConsumer(
+		bus, store, "user-created", domain.UserCreatedV1, h.onUserCreated, logger,
 	).Run)
 
-	srv.Go("user verification consumer", events.NewConsumer(
-		bus, pool, "user-verification", domain.UserVerifitedV1, h.onUserVerification, logger,
+	srv.Go("user verification consumer", nats.NewConsumer(
+		bus, store, "user-verification", domain.UserVerifitedV1, h.onUserVerification, logger,
 	).Run)
 
-	srv.Go("password reset consumer", events.NewConsumer(
-		bus, pool, "password-reset", domain.PasswordResetV1, h.onPasswordReset, logger,
+	srv.Go("password reset consumer", nats.NewConsumer(
+		bus, store, "password-reset", domain.PasswordResetV1, h.onPasswordReset, logger,
 	).Run)
 
 	return srv.Run(sigCtx, ":3034", 10*time.Second)

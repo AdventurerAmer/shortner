@@ -1,4 +1,4 @@
-package outbox
+package processedevents
 
 import (
 	"context"
@@ -26,4 +26,10 @@ func (p *Postgres) Process(ctx context.Context, consumer string, eventId uuid.UU
 		return false, err
 	}
 	return tag.RowsAffected() == 1, nil
+}
+
+func (p *Postgres) WithTx(
+	ctx context.Context,
+	do func(context context.Context) error) error {
+	return postgres.WithTx(ctx, p.pool, do)
 }

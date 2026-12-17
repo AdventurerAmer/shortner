@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -15,14 +14,13 @@ import (
 	"github.com/AdventurerAmer/shortner/errs"
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
-	"github.com/AdventurerAmer/shortner/internal/events"
-	"github.com/AdventurerAmer/shortner/internal/platform/postgres"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
 type Config struct {
-	Store ports.AuthStore
+	Outbox ports.OutboxStore
+	Store  ports.AuthStore
 
 	Verification  *TokenManager
 	PasswordReset *TokenManager
@@ -74,25 +72,12 @@ func (s *Service) Register(ctx context.Context, req ports.RegisterRequest) (port
 			return fmt.Errorf("create token: %w", err)
 		}
 
-		userCreated := domain.UserCreatedV1Payload{
-			Handle:                     u.Handle,
-			Email:                      u.Email,
-			VerificationToken:          plain,
-			VerificationTokenExpiresAt: t.ExpiresAt,
-		}
-
-		payload, err := json.Marshal(userCreated)
+		e, err := domain.NewUserCreatedV1(u.Id, u.Handle, u.Email, plain, t.ExpiresAt)
 		if err != nil {
-			return fmt.Errorf("marshal event: %w", err)
+			return fmt.Errorf("user.created.v1 event: %w", err)
 		}
 
-		e := domain.Event{
-			UserId:  u.Id,
-			Type:    domain.UserCreatedV1,
-			Payload: payload,
-		}
-
-		if err := events.Add(tctx, postgres.TxFromContext(tctx), e); err != nil {
+		if err := s.Outbox.Add(tctx, e); err != nil {
 			return fmt.Errorf("add event: %w", err)
 		}
 
@@ -207,18 +192,18 @@ func (s *Service) GetUser(ctx context.Context, req ports.GetUserRequest) (ports.
 	return ports.GetUserResponse{User: ports.ToUser(u)}, nil
 }
 
-func (srv *Service) VerifyUser(ctx context.Context, req ports.VerifyRequest) (ports.VerifyResponse, error) {
+func (s *Service) VerifyUser(ctx context.Context, req ports.VerifyRequest) (ports.VerifyResponse, error) {
 	if err := errs.Validate(req); err != nil {
 		return ports.VerifyResponse{}, err
 	}
 
 	txn := func(tctx context.Context) error {
-		userId, err := srv.Verification.Use(tctx, req.Token)
+		userId, err := s.Verification.Use(tctx, req.Token)
 		if err != nil {
 			return fmt.Errorf("use token: %w", err)
 		}
 
-		user, err := srv.Store.GetUser(ctx, userId)
+		user, err := s.Store.GetUser(ctx, userId)
 		if err != nil {
 			return fmt.Errorf("get user: %w", err)
 		}
@@ -226,14 +211,14 @@ func (srv *Service) VerifyUser(ctx context.Context, req ports.VerifyRequest) (po
 		now := time.Now().UTC()
 		user.IsVerified = true
 		user.UpdatedAt = now
-		if err := srv.Store.UpdateUser(tctx, user); err != nil {
+		if err := s.Store.UpdateUser(tctx, user); err != nil {
 			return fmt.Errorf("update user: %w", err)
 		}
 
 		return nil
 	}
-	if err := srv.Store.WithTx(ctx, txn); err != nil {
-		return ports.VerifyResponse{}, fmt.Errorf("transaction failed: %w", err)
+	if err := s.Store.WithTx(ctx, txn); err != nil {
+		return ports.VerifyResponse{}, err
 	}
 
 	return ports.VerifyResponse{
@@ -241,12 +226,12 @@ func (srv *Service) VerifyUser(ctx context.Context, req ports.VerifyRequest) (po
 	}, nil
 }
 
-func (srv *Service) SendVerification(ctx context.Context, req ports.SendVerificationRequest) (ports.SendVerificationResponse, error) {
+func (s *Service) SendVerification(ctx context.Context, req ports.SendVerificationRequest) (ports.SendVerificationResponse, error) {
 	if err := errs.Validate(req); err != nil {
 		return ports.SendVerificationResponse{}, err
 	}
 
-	user, err := srv.Store.GetUserByEmail(ctx, req.Email)
+	user, err := s.Store.GetUserByEmail(ctx, req.Email)
 	if err != nil {
 		return ports.SendVerificationResponse{}, err
 	}
@@ -256,32 +241,23 @@ func (srv *Service) SendVerification(ctx context.Context, req ports.SendVerifica
 	}
 
 	txn := func(tctx context.Context) error {
-		t, plain, err := srv.Verification.Create(tctx, user.Id)
+		t, plain, err := s.Verification.Create(tctx, user.Id)
 		if err != nil {
 			return fmt.Errorf("create token: %w", err)
 		}
 
-		userVerified := domain.UserVerifiedV1Payload{
-			Handle:    user.Handle,
-			Email:     user.Email,
-			ExpiresAt: t.ExpiresAt,
-			Token:     plain,
-		}
-		payload, err := json.Marshal(userVerified)
+		e, err := domain.NewUserVerifitedV1(user.Id, user.Handle, user.Email, plain, t.ExpiresAt)
 		if err != nil {
-			return fmt.Errorf("'json.Marshal' failed: %w", err)
+			return fmt.Errorf("user.verifited.v1 event: %w", err)
 		}
 
-		if err := events.Add(tctx, postgres.TxFromContext(tctx), domain.Event{
-			Type:    domain.UserVerifitedV1,
-			Payload: payload,
-		}); err != nil {
+		if err := s.Outbox.Add(tctx, e); err != nil {
 			return fmt.Errorf("add event: %w", err)
 		}
 
 		return nil
 	}
-	if err := srv.Store.WithTx(ctx, txn); err != nil {
+	if err := s.Store.WithTx(ctx, txn); err != nil {
 		return ports.SendVerificationResponse{}, fmt.Errorf("transaction failed: %w", err)
 	}
 
@@ -290,43 +266,34 @@ func (srv *Service) SendVerification(ctx context.Context, req ports.SendVerifica
 	}, nil
 }
 
-func (srv *Service) ForgotPassword(ctx context.Context, req ports.ForgotPasswordRequest) (ports.ForgotPasswordResponse, error) {
+func (s *Service) ForgotPassword(ctx context.Context, req ports.ForgotPasswordRequest) (ports.ForgotPasswordResponse, error) {
 	if err := errs.Validate(req); err != nil {
 		return ports.ForgotPasswordResponse{}, fmt.Errorf("validation failed: %w", err)
 	}
 
-	user, err := srv.Store.GetUserByEmail(ctx, req.Email)
+	user, err := s.Store.GetUserByEmail(ctx, req.Email)
 	if err != nil {
 		return ports.ForgotPasswordResponse{}, fmt.Errorf("get user: %w", err)
 	}
 
 	txn := func(tctx context.Context) error {
-		t, plain, err := srv.PasswordReset.Create(ctx, user.Id)
+		t, plain, err := s.PasswordReset.Create(tctx, user.Id)
 		if err != nil {
 			return fmt.Errorf("create token: %w", err)
 		}
 
-		userPasswordReset := domain.PasswordResetV1Payload{
-			Handle:    user.Handle,
-			Email:     user.Email,
-			ExpiresAt: t.ExpiresAt,
-			Token:     plain,
-		}
-		payload, err := json.Marshal(userPasswordReset)
+		e, err := domain.NewPasswordResetV1(user.Id, user.Handle, user.Email, plain, t.ExpiresAt)
 		if err != nil {
-			return fmt.Errorf("'json.Marshal' failed: %w", err)
+			return fmt.Errorf("password.reset.v1 event: %w", err)
 		}
 
-		if err := events.Add(tctx, postgres.TxFromContext(tctx), domain.Event{
-			Type:    domain.PasswordResetV1,
-			Payload: payload,
-		}); err != nil {
+		if err := s.Outbox.Add(tctx, e); err != nil {
 			return fmt.Errorf("add event: %w", err)
 		}
 
 		return nil
 	}
-	if err := srv.Store.WithTx(ctx, txn); err != nil {
+	if err := s.Store.WithTx(ctx, txn); err != nil {
 		return ports.ForgotPasswordResponse{}, fmt.Errorf("transaction failed: %w", err)
 	}
 
@@ -335,7 +302,7 @@ func (srv *Service) ForgotPassword(ctx context.Context, req ports.ForgotPassword
 	}, nil
 }
 
-func (srv *Service) ResetPassword(ctx context.Context, req ports.ResetPasswordRequest) (ports.ResetPasswordResponse, error) {
+func (s *Service) ResetPassword(ctx context.Context, req ports.ResetPasswordRequest) (ports.ResetPasswordResponse, error) {
 	if err := errs.Validate(req); err != nil {
 		return ports.ResetPasswordResponse{}, err
 	}
@@ -346,7 +313,7 @@ func (srv *Service) ResetPassword(ctx context.Context, req ports.ResetPasswordRe
 	}
 
 	txn := func(tctx context.Context) error {
-		userId, err := srv.PasswordReset.Use(tctx, req.Token)
+		userId, err := s.PasswordReset.Use(tctx, req.Token)
 		if errors.Is(err, ports.ErrTokenNotFound) {
 			return fmt.Errorf("%w: invalid or expried token", errs.FailedPrecondition)
 		}
@@ -354,7 +321,7 @@ func (srv *Service) ResetPassword(ctx context.Context, req ports.ResetPasswordRe
 			return fmt.Errorf("use token: %w", err)
 		}
 
-		user, err := srv.Store.GetUser(tctx, userId)
+		user, err := s.Store.GetUser(tctx, userId)
 		if err != nil {
 			return fmt.Errorf("get user: %w", err)
 		}
@@ -362,14 +329,14 @@ func (srv *Service) ResetPassword(ctx context.Context, req ports.ResetPasswordRe
 		now := time.Now().UTC()
 		user.PasswordHash = passwordHash
 		user.UpdatedAt = now
-		if err := srv.Store.UpdateUser(tctx, user); err != nil {
+		if err := s.Store.UpdateUser(tctx, user); err != nil {
 			return fmt.Errorf("update user: %w", err)
 		}
 
 		return nil
 	}
 
-	if err := srv.Store.WithTx(ctx, txn); err != nil {
+	if err := s.Store.WithTx(ctx, txn); err != nil {
 		return ports.ResetPasswordResponse{}, fmt.Errorf("transaction failed: %w", err)
 	}
 

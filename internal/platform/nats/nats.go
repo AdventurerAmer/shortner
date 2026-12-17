@@ -1,4 +1,4 @@
-package events
+package nats
 
 import (
 	"context"
@@ -75,7 +75,7 @@ func (b *Bus) stream(ctx context.Context) error {
 	return nil
 }
 
-func (b *Bus) publish(ctx context.Context, e domain.Event) error {
+func (b *Bus) Publish(ctx context.Context, e domain.Event) error {
 	if err := b.stream(ctx); err != nil {
 		return err
 	}
