@@ -12,6 +12,7 @@ import (
 	"github.com/AdventurerAmer/shortner/config"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
 	"github.com/AdventurerAmer/shortner/internal/core/services/analytics"
+	"github.com/AdventurerAmer/shortner/internal/core/services/auth"
 	analyicsdb "github.com/AdventurerAmer/shortner/internal/db/analytics"
 	"github.com/AdventurerAmer/shortner/internal/platform/clickhouse"
 	"github.com/AdventurerAmer/shortner/internal/platform/web"
@@ -37,6 +38,11 @@ func Run() int {
 }
 
 func run(cfg *config.Config, logger *logging.Logger) error {
+	authPupKey, err := auth.ReadPublicKey("./secrets/auth/ed25519.pub.pem")
+	if err != nil {
+		return fmt.Errorf("read auth public private key: %w", err)
+	}
+
 	sigCtx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 
@@ -61,6 +67,9 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 	srv.Use(web.Logging())
 	srv.Use(web.Recover(cfg.Env))
 	srv.Use(web.Timeout(2 * time.Second))
+
+	authed := web.Authed(auth.NewVerifier(authPupKey))
+	srv.Use(authed)
 
 	h := newHandlers(service)
 	srv.Handle("GET /v1/analytics/{alias}", h.getAnalytic)

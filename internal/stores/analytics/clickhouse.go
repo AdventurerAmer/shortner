@@ -15,22 +15,22 @@ import (
 	"github.com/ClickHouse/clickhouse-go/v2"
 )
 
-type clickHouseRepo struct {
+type ClickHouse struct {
 	conn  clickhouse.Conn
 	cache ports.Cache
 	ttl   time.Duration
 }
 
-func NewClickHouse(conn clickhouse.Conn, cache ports.Cache, ttl time.Duration) ports.AnalyticsStore {
-	return &clickHouseRepo{conn: conn, cache: cache, ttl: ttl}
+func NewClickHouse(conn clickhouse.Conn, cache ports.Cache, ttl time.Duration) *ClickHouse {
+	return &ClickHouse{conn: conn, cache: cache, ttl: ttl}
 }
 
-func (repo *clickHouseRepo) Get(ctx context.Context, alias string) (*domain.Analytic, error) {
-	dctx, span := telemetry.NewSpan(ctx, "ClickHouse Analytics Repo: Get")
+func (c *ClickHouse) Get(ctx context.Context, alias string) (*domain.Analytic, error) {
+	dctx, span := telemetry.NewSpan(ctx, "clickHouse analytics store: get")
 	defer span.End()
 
 	analytic := domain.Analytic{Alias: alias}
-	cacheErr := repo.cache.Get(dctx, alias, &analytic)
+	cacheErr := c.cache.Get(dctx, alias, &analytic)
 	if cacheErr == nil {
 		return &analytic, nil
 	}
@@ -38,17 +38,17 @@ func (repo *clickHouseRepo) Get(ctx context.Context, alias string) (*domain.Anal
 		     FROM analytics.analytics_view_target
 		     WHERE alias = ?
 		     GROUP BY (alias)`
-	row := repo.conn.QueryRow(dctx, stmt, alias)
+	row := c.conn.QueryRow(dctx, stmt, alias)
 	if err := row.Scan(&analytic.Clicks); err != nil {
 		span.RecordError(err)
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("analytic %w", errs.NotFound)
 		}
-		return nil, fmt.Errorf("'row.Scan' failed: %w", err)
+		return nil, err
 	}
 
 	if errors.Is(cacheErr, errs.NotFound) {
-		if err := repo.cache.Put(ctx, alias, analytic, repo.ttl); err != nil {
+		if err := c.cache.Put(ctx, alias, analytic, c.ttl); err != nil {
 			logger := logging.Get(ctx)
 			logger.Error("failed to set cache entry", "key", alias, "error", err)
 		}
@@ -56,33 +56,14 @@ func (repo *clickHouseRepo) Get(ctx context.Context, alias string) (*domain.Anal
 	return &analytic, nil
 }
 
-func (repo *clickHouseRepo) Put(ctx context.Context, eventId, alias string, createdAt time.Time) error {
-	dctx, span := telemetry.NewSpan(ctx, "ClickHouse Analytics Repo: Put")
+func (c *ClickHouse) Put(ctx context.Context, eventId, alias string, createdAt time.Time) error {
+	dctx, span := telemetry.NewSpan(ctx, "clickHouse analytics store: put")
 	defer span.End()
 
 	stmt := `INSERT INTO analytics.analytics VALUES (?, ?, ?)`
-	if err := repo.conn.Exec(dctx, stmt, eventId, alias, createdAt); err != nil {
+	if err := c.conn.Exec(dctx, stmt, eventId, alias, createdAt); err != nil {
 		span.RecordError(err)
-		return fmt.Errorf("'conn.Exec' failed: %w", err)
-	}
-	return nil
-}
-
-func (repo *clickHouseRepo) Delete(ctx context.Context, eventId string) error {
-	dctx, span := telemetry.NewSpan(ctx, "ClickHouse Analytic Clicks Repo: Delete")
-	defer span.End()
-
-	stmt := `
-		DELETE FROM analytics.analytics 
-		WHERE event_id = ?
-	`
-	if err := repo.conn.Exec(dctx, stmt, eventId); err != nil {
-		span.RecordError(err)
-
-		if errors.Is(err, sql.ErrNoRows) {
-			return fmt.Errorf("analytic %w", errs.NotFound)
-		}
-		return fmt.Errorf("'conn.Exec' failed: %w", err)
+		return err
 	}
 	return nil
 }

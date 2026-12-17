@@ -10,7 +10,6 @@ import (
 type AnalyticsStore interface {
 	Put(ctx context.Context, eventId, alias string, createdAt time.Time) error
 	Get(ctx context.Context, alias string) (*domain.Analytic, error)
-	Delete(ctx context.Context, eventId string) error
 }
 
 type AnalyticsService interface {
@@ -18,7 +17,7 @@ type AnalyticsService interface {
 }
 
 type GetAnalyticRequest struct {
-	Alias string `json:"alias" validate:"required,len=9"`
+	Alias string `json:"alias" validate:"required,len=13"`
 }
 
 type GetAnalyticResponse struct {

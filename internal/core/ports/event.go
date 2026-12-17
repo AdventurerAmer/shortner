@@ -23,3 +23,14 @@ type ProcessedEventsStore interface {
 	Process(ctx context.Context, consumer string, eventId uuid.UUID) (bool, error)
 	WithTx(ctx context.Context, do func(ctx context.Context) error) error
 }
+
+type busStub struct {
+}
+
+func NewBusStub() Bus {
+	return &busStub{}
+}
+
+func (b *busStub) Publish(ctx context.Context, e domain.Event) error {
+	return nil
+}

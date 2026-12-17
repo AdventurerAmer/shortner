@@ -39,6 +39,11 @@ func Run() int {
 }
 
 func run(cfg *config.Config, logger *logging.Logger) error {
+	authPupKey, err := auth.ReadPublicKey("./secrets/auth/ed25519.pub.pem")
+	if err != nil {
+		return fmt.Errorf("read auth public private key: %w", err)
+	}
+
 	sigCtx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 
@@ -54,15 +59,9 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 		return fmt.Errorf("migrate: %w", err)
 	}
 
-	authPupKey, err := auth.ReadPublicKey("./secrets/auth/ed25519.pub.pem")
-	if err != nil {
-		return fmt.Errorf("read auth public private key: %w", err)
-	}
-
 	shorteningCfg := shortening.Config{
-		URLPrefix: fmt.Sprintf("%s/v1/redirect", cfg.Services.RedirectingURL),
-		Store:     store,
-		NodeId:    "s1",
+		Store:  store,
+		NodeId: "s1",
 	}
 	service := shortening.New(shorteningCfg)
 	h := newHandler(service)

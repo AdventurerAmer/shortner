@@ -2,8 +2,6 @@ package shortening
 
 import (
 	"context"
-	"net/url"
-	"strings"
 	"testing"
 	"time"
 
@@ -36,20 +34,13 @@ func TestShorteningService_CassandraRepo(t *testing.T) {
 			t.Fatalf("expected no error, got %+v", err)
 		}
 
-		parsedURL, err := url.Parse(resp.ShortURL)
-		if err != nil {
-			t.Skipf("parse URL failed: %+v", err)
-		}
-		parts := strings.Split(parsedURL.Path, "/")
-		alias := parts[len(parts)-1]
-
-		m, err := store.Get(ctx, alias)
+		m, err := store.Get(ctx, resp.Alias)
 		if err != nil {
 			t.Skipf("failed to get url mapping: %+v", err)
 		}
 
 		{
-			expected := alias
+			expected := resp.Alias
 			got := m.Alias
 
 			if !cmp.Equal(expected, got, cmpopts.EquateApproxTime(time.Second)) {

@@ -132,9 +132,9 @@ run-analytics:
 	@go build -o ./bin/analytics ./cmd/analytics
 	@./bin/analytics -env-file=.env.local
 
-run-clicks:
-	@go build -o ./bin/clicks ./cmd/clicks
-	@./bin/clicks -env-file=.env.local
+run-worker:
+	@go build -o ./bin/worker ./cmd/worker
+	@./bin/worker -env-file=.env.local
 
 run-notify:
 	@go build -o ./bin/notify ./cmd/notify
@@ -152,8 +152,11 @@ down:
 # infrastructure
 PHONY: auth-exec
 auth-exec:
-	@docker-compose exec postgres psql -U auth -d auth -c "$(QUERY)"
+	@docker-compose exec postgres psql -U shortner -d auth -c "$(QUERY)"
 
-PHONY: tests
-tests:
-	@CGO_ENABLED=1 go test -race -count=1 ./internal/repos/urlmappingsrepo ./internal/repos/analyticsrepo ./internal/core/services/redirecting ./internal/core/services/shortening ./internal/core/services/analytics
+PHONY: test test-race
+test:
+	@go test -count=1 ./...
+
+test-race:
+	@CGO_ENABLED=1 go test -count=1 -race ./...

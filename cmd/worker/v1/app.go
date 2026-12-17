@@ -9,9 +9,15 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/AdventurerAmer/shortner/config"
+	"github.com/AdventurerAmer/shortner/internal/core/domain"
+	"github.com/AdventurerAmer/shortner/internal/core/ports"
 	"github.com/AdventurerAmer/shortner/internal/platform/clickhouse"
+	"github.com/AdventurerAmer/shortner/internal/platform/nats"
 	"github.com/AdventurerAmer/shortner/internal/platform/web"
+	analyticsstore "github.com/AdventurerAmer/shortner/internal/stores/analytics"
 	"github.com/AdventurerAmer/shortner/logging"
 )
 
@@ -24,51 +30,6 @@ func Run() int {
 	}
 
 	logger := cfg.NewLogger().With(slog.String("service", "worker"))
-
-	// analyticsRepo := analyticsrepo.NewClickHouse(
-	// 	cfg.Infra.ClickHouse.Database, clickHouseCtx.Conn, ports.NewCacheStub(), time.Second)
-
-	// reader := infra.NewKafkaReader(cfg.Infra.Kafka, workerCfg.Name, domain.ClicksTopic)
-	// defer func() {
-	// 	if err := reader.Close(); err != nil {
-	// 		logger.Error("'reader.Close' failed", "error", err)
-	// 	}
-	// }()
-
-	// consumer := brokers.NewKafkaConsumer(reader)
-	// app := worker.New(&cfg.Workers.Clicks, cfg, logger)
-
-	// onClicks := func(ctx context.Context, msg ports.ConsumerMessage) error {
-	// 	dctx, span := telemetry.NewSpan(ctx, "Clicks Worker: Handle",
-	// 		telemetry.StrAttr("key", msg.Key))
-	// 	defer span.End()
-
-	// 	logger := logging.Get(dctx)
-
-	// 	logger.Info("recived event", "status", "started", "key", msg.Key)
-	// 	defer logger.Info("recived event", "status", "ended", "key", msg.Key)
-
-	// 	var event domain.ClickEvent
-	// 	if err := json.Unmarshal(msg.Data, &event); err != nil {
-	// 		return fmt.Errorf("'json.Unmarshal' failed: %w", err)
-	// 	}
-
-	// 	dctx, cancel := context.WithTimeout(ctx, domain.SendEventDefaultTimeout)
-	// 	defer cancel()
-
-	// 	if err := analyticsRepo.Put(dctx, event.Id, event.Alias, event.Timestamp); err != nil {
-	// 		return fmt.Errorf("'analyticClicksRepo.Put' failed: %w", err)
-	// 	}
-
-	// 	return nil
-	// }
-	// handlers := map[ports.Consumer]ports.ConsumerHandlerFunc{
-	// 	consumer: onClicks,
-	// }
-	// if err := app.Run(handlers); err != nil {
-	// 	logger.Error("'app.Run' failed", "error", err)
-	// 	return 1
-	// }
 
 	if err := run(cfg, logger); err != nil {
 		logger.Error("run failed", "error", err)
@@ -88,8 +49,37 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 	}
 	defer func() { _ = conn.Close() }()
 
+	bus, err := nats.Connect(cfg.Infra.Nats.URL, "worker", logger)
+	if err != nil {
+		return err
+	}
+	defer bus.Close()
+
+	store := analyticsstore.NewClickHouse(conn, ports.NewCacheStub(), 5*time.Second)
+
 	srv := web.New(logger)
 	srv.AddCheck("clickhouse", conn.Ping)
+	srv.AddCheck("nats", bus.Ping)
+
+	h := newHandler(store)
+
+	srv.Go("redirected consumer", nats.NewConsumer(
+		bus, newProcessedEvents(), "redirected", domain.RedirectedV1, h.onRedirected, logger,
+	).Run)
 
 	return srv.Run(sigCtx, ":3033", 10*time.Second)
+}
+
+type processedEvents struct{}
+
+func newProcessedEvents() *processedEvents {
+	return &processedEvents{}
+}
+
+func (p *processedEvents) Process(ctx context.Context, consumer string, eventId uuid.UUID) (bool, error) {
+	return true, nil
+}
+
+func (p *processedEvents) WithTx(ctx context.Context, do func(ctx context.Context) error) error {
+	return do(ctx)
 }

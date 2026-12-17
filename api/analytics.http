@@ -1,0 +1,53 @@
+@authBaseURL = http://localhost:3032
+@shorteningBaseURL = http://localhost:3036
+@redirectingBaseURL = http://localhost:3035
+
+@baseURL = http://localhost:3031
+
+@email = alice@example.com
+@password = the fox jumped over the lazy dog
+@access_token = {{login.response.body.access}}
+
+@long_url = http://example.com/example/123
+@alias = {{shorten.response.body.alias}}
+
+### Health
+# @name health
+GET {{baseURL}}/healthz
+Content-Type: application/json
+
+### Ready
+# @name ready
+GET {{baseURL}}/readyz
+Content-Type: application/json
+
+### Register
+# @name register
+POST {{authBaseURL}}/v1/auth/register
+Content-Type: application/json
+
+{"handle": "alice", "email": "{{email}}", "password": "{{password}}"}
+
+### Log in
+# @name login
+POST {{authBaseURL}}/v1/auth/login
+Content-Type: application/json
+
+{"email": "{{email}}", "password": "{{password}}"}
+
+### shorten
+# @name shorten
+POST {{shorteningBaseURL}}/v1/shorten
+Authorization: Bearer {{access_token}}
+Content-Type: application/json
+
+{"longURL": "{{long_url}}"}
+
+### redirect
+# @name redirect
+GET {{redirectingBaseURL}}/v1/redirect/{{alias}}
+
+### analyics
+# @name analyics
+GET {{baseURL}}/v1/analytics/{{alias}}
+Authorization: Bearer {{access_token}}

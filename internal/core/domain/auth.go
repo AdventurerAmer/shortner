@@ -1,8 +1,6 @@
 package domain
 
 import (
-	"encoding/json"
-	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -13,19 +11,6 @@ const (
 	UserVerifitedV1 string = "shortner.auth.user.verified.v1"
 	PasswordResetV1 string = "shortner.auth.user.passwordReset.v1"
 )
-
-func NewEvent(userId uuid.UUID, eventType string, payload any) (Event, error) {
-	data, err := json.Marshal(payload)
-	if err != nil {
-		return Event{}, fmt.Errorf("marshal: %w", err)
-	}
-
-	return Event{
-		UserId:  userId,
-		Type:    eventType,
-		Payload: data,
-	}, nil
-}
 
 type UserCreatedV1Payload struct {
 	Handle                     string    `json:"handle"`

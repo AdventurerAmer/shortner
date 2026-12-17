@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/binary"
-	"fmt"
 	"time"
 
 	"github.com/AdventurerAmer/shortner/errs"
@@ -14,9 +13,8 @@ import (
 )
 
 type Config struct {
-	Store     ports.URLMappingsStore
-	NodeId    string
-	URLPrefix string
+	Store  ports.URLMappingsStore
+	NodeId string
 }
 
 type service struct {
@@ -50,8 +48,7 @@ func (srv *service) Shorten(ctx context.Context, req ports.ShortenURLRequest) (p
 		span.RecordError(err)
 		return ports.ShortenURLResponse{}, err
 	}
-	shortURL := fmt.Sprintf("%s/%s", srv.URLPrefix, m.Alias)
-	resp := ports.ShortenURLResponse{ShortURL: shortURL}
+	resp := ports.ShortenURLResponse{Alias: m.Alias}
 	return resp, nil
 }
 

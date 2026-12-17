@@ -18,7 +18,7 @@ func TestRedirectingService_CassandraRepo(t *testing.T) {
 	session := cassandra.NewTestContainer(t, urlmappingdb.Migrations)
 	store := urlmappingstore.NewCassandra(session, ports.NewCacheStub())
 
-	cfg := Config{Store: store}
+	cfg := Config{Store: store, Bus: ports.NewBusStub()}
 	service := New(cfg)
 
 	t.Run("RedirectSucceedsForValidInput", func(t *testing.T) {

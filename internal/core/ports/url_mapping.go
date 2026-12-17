@@ -27,7 +27,7 @@ type ShortenURLRequest struct {
 }
 
 type ShortenURLResponse struct {
-	ShortURL string `json:"shortURL"`
+	Alias string `json:"alias"`
 }
 
 type RedirectingService interface {

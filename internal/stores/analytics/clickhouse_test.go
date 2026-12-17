@@ -76,17 +76,4 @@ func TestClickhouseAnalyticRepo(t *testing.T) {
 			t.Errorf("expected %+v, got %+v, diff %+v", expected, got, cmp.Diff(expected, got))
 		}
 	})
-	t.Run("DeleteSucceedsForValidInput", func(t *testing.T) {
-		t.Parallel()
-
-		alias := uuid.NewString()
-		eventId := uuid.NewString()
-		if err := repo.Put(t.Context(), eventId, alias, time.Now().UTC()); err != nil {
-			t.Skipf("'repo.Put' failed: %+v", err)
-		}
-
-		if err := repo.Delete(t.Context(), eventId); err != nil {
-			t.Fatalf("expected no error, got %+v", err)
-		}
-	})
 }

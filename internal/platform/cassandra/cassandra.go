@@ -35,6 +35,7 @@ func Connect(ctx context.Context, dsn string) (*gocql.Session, error) {
 	}
 
 	cluster := gocql.NewCluster(url.Host)
+	cluster.Keyspace = "shortner"
 	cluster.Port = port
 	cluster.Consistency = gocql.One
 	cluster.ProtoVersion = 4
@@ -80,10 +81,10 @@ func Ping(ctx context.Context, session *gocql.Session) error {
 	return query.ScanContext(ctx, &releaseVersion)
 }
 
-func NewTestContainer(t *testing.T, fs embed.FS) *gocql.Session {
+func NewTestContainer(t *testing.T, migrations embed.FS) *gocql.Session {
 	t.Helper()
 
-	ctr, err := cassandra.Run(t.Context(), Image)
+	ctr, err := cassandra.Run(t.Context(), Image, cassandra.WithInitScripts("./deploy/cassandra/init.cql"))
 	if err != nil {
 		t.Fatalf("cassandra container run: %+v", err)
 	}
@@ -93,13 +94,13 @@ func NewTestContainer(t *testing.T, fs embed.FS) *gocql.Session {
 	if err != nil {
 		t.Fatalf("cassandra container conn host: %+v", err)
 	}
-	cluster := gocql.NewCluster(dsn)
-	session, err := cluster.CreateSession()
+
+	session, err := Connect(t.Context(), dsn)
 	if err != nil {
 		t.Fatalf("cassandra container conn host: %+v", err)
 	}
 
-	if err := Migrate(dsn, fs); err != nil {
+	if err := Migrate(dsn, migrations); err != nil {
 		t.Fatalf("cassandra container migrate: %+v", err)
 	}
 

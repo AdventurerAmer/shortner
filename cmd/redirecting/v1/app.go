@@ -13,6 +13,7 @@ import (
 	"github.com/AdventurerAmer/shortner/internal/core/services/redirecting"
 	urlmappingdb "github.com/AdventurerAmer/shortner/internal/db/urlmapping"
 	"github.com/AdventurerAmer/shortner/internal/platform/cassandra"
+	"github.com/AdventurerAmer/shortner/internal/platform/nats"
 	"github.com/AdventurerAmer/shortner/internal/platform/redis"
 	"github.com/AdventurerAmer/shortner/internal/platform/web"
 	urlmappingstore "github.com/AdventurerAmer/shortner/internal/stores/urlmapping"
@@ -58,9 +59,15 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 
 	defer func() { _ = rdb.Close() }()
 
+	bus, err := nats.Connect(cfg.Infra.Nats.URL, "redirecting", logger)
+	if err != nil {
+		return fmt.Errorf("nats: %w", err)
+	}
+	defer bus.Close()
+
 	store := urlmappingstore.NewCassandra(session, redis.NewCache(rdb))
 
-	redirectingCfg := redirecting.Config{Store: store}
+	redirectingCfg := redirecting.Config{Store: store, Bus: bus}
 	service := redirecting.New(redirectingCfg)
 
 	handlers := newHandler(service)
