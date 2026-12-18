@@ -17,6 +17,7 @@ var (
 	ErrRefreshTokenNotFound = fmt.Errorf("refresh token %w", errs.NotFound)
 	ErrInvalidCredentials   = fmt.Errorf("%w: invalid email or password", errs.Unauthenticated)
 	ErrInvalidRefreshToken  = fmt.Errorf("%w: invalid refresh token", errs.Unauthenticated)
+	ErrEmailIsUnverified    = fmt.Errorf("%w: email is unverified", errs.Unverified)
 
 	ErrTokenNotFound      = fmt.Errorf("token %w", errs.NotFound)
 	ErrTokenAlreadyExists = fmt.Errorf("token %w", errs.AlreadyExists)
@@ -55,7 +56,7 @@ type AuthStore interface {
 	RotateRefreshToken(ctx context.Context, id uuid.UUID) error
 	RevokeFamilyOf(ctx context.Context, tokenHash []byte) error
 
-	WithTx(ctx context.Context, fn func(tctx context.Context) error) error
+	WithTx(ctx context.Context, do func(context.Context) error) error
 }
 
 type TokenStore interface {

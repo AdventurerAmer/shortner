@@ -32,7 +32,7 @@ func (h *handler) onRedirected(ctx context.Context, e domain.Event) error {
 		return err
 	}
 
-	if err := h.store.Put(ctx, e.Id.String(), payload.Alias, e.CreatedAt); err != nil {
+	if err := h.store.Put(ctx, e.Id.String(), e.UserId.String(), payload.Alias); err != nil {
 		return fmt.Errorf("put: %w", err)
 	}
 

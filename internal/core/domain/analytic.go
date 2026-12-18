@@ -1,6 +1,8 @@
 package domain
 
 import (
+	"time"
+
 	"github.com/google/uuid"
 )
 
@@ -18,6 +20,7 @@ func NewURedirectedV1(userId uuid.UUID, alias string) (Event, error) {
 }
 
 type Analytic struct {
-	Alias  string `json:"alias"`
-	Clicks uint64 `json:"clicks"`
+	Alias     string    `json:"alias"`
+	Clicks    uint64    `json:"clicks"`
+	CreatedAt time.Time `json:"createdAt"`
 }

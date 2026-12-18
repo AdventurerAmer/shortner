@@ -10,6 +10,7 @@
 
 @long_url = http://example.com/example/123
 @alias = {{shorten.response.body.alias}}
+@next_cursor = {{analytics.response.body.page.nextCursor}}
 
 ### Health
 # @name health
@@ -47,7 +48,12 @@ Content-Type: application/json
 # @name redirect
 GET {{redirectingBaseURL}}/v1/redirect/{{alias}}
 
-### analyics
-# @name analyics
-GET {{baseURL}}/v1/analytics/{{alias}}
+### get analytic
+# @name analytic
+GET {{baseURL}}/v1/analytic/{{alias}}
+Authorization: Bearer {{access_token}}
+
+### get analytics
+# @name analytics
+GET {{baseURL}}/v1/analytics?limit=1&cursor={{next_cursor}}
 Authorization: Bearer {{access_token}}

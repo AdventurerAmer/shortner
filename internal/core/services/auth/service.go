@@ -112,6 +112,10 @@ func (s *Service) Login(ctx context.Context, req ports.LoginRequest) (ports.Logi
 		return ports.LoginResponse{}, ports.ErrInvalidCredentials
 	}
 
+	if !u.IsVerified {
+		return ports.LoginResponse{}, ports.ErrEmailIsUnverified
+	}
+
 	tokens, err := s.issue(ctx, u.Id, uuid.New(), nil)
 	if err != nil {
 		return ports.LoginResponse{}, err

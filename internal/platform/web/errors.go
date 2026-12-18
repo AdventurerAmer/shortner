@@ -66,12 +66,15 @@ func errToStatus(err error) int {
 		validation *errs.Validation
 	)
 	switch {
-	case errors.As(err, &validation), errors.Is(err, errs.FailedPrecondition):
+	case errors.As(err, &validation),
+		errors.Is(err, errs.FailedPrecondition):
 		return http.StatusUnprocessableEntity
 	case errors.Is(err, errs.NotFound):
 		return http.StatusNotFound
 	case errors.Is(err, errs.AlreadyExists):
 		return http.StatusConflict
+	case errors.Is(err, errs.Unauthenticated), errors.Is(err, errs.Unverified):
+		return http.StatusUnauthorized
 	case errors.As(err, &unsupportedContentType{}):
 		return http.StatusUnsupportedMediaType
 	case errors.As(err, &badRequest{}):
@@ -90,6 +93,8 @@ func errToCode(err error) string {
 		return "validation"
 	case errors.Is(err, errs.FailedPrecondition):
 		return "failed_precondition"
+	case errors.Is(err, errs.Unverified):
+		return "unverified"
 	case errors.Is(err, errs.NotFound):
 		return "not_found"
 	case errors.Is(err, errs.AlreadyExists):

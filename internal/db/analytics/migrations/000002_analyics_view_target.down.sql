@@ -1,1 +1,0 @@
-DROP TABLE analytics_view_target;

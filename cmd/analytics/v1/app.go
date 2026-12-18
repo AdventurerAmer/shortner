@@ -72,7 +72,8 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 	srv.Use(authed)
 
 	h := newHandlers(service)
-	srv.Handle("GET /v1/analytics/{alias}", h.getAnalytic)
+	srv.Handle("GET /v1/analytic/{alias}", h.getAnalytic)
+	srv.Handle("GET /v1/analytics", h.getAnalytics)
 
 	return srv.Run(sigCtx, ":3031", 10*time.Second)
 }

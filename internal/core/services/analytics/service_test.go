@@ -35,7 +35,8 @@ func TestAnalyticsService_ClickHouseRepo(t *testing.T) {
 			Clicks: 1,
 		}
 		alias := analytic.Alias
-		if err := store.Put(ctx, uuid.NewString(), alias, time.Now()); err != nil {
+		userId := uuid.NewString()
+		if err := store.Put(ctx, uuid.NewString(), userId, alias); err != nil {
 			t.Skipf("failed to create analytic: %+v", err)
 		}
 

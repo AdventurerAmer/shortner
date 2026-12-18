@@ -29,14 +29,14 @@ func TestClickhouseAnalyticRepo(t *testing.T) {
 			Clicks: 1,
 		}
 
+		userId := uuid.NewString()
 		eventId := uuid.NewString()
 		alias := expected.Alias
-		createdAt := time.Now().UTC()
-		if err := repo.Put(t.Context(), eventId, alias, createdAt); err != nil {
+		if err := repo.Put(t.Context(), eventId, alias, userId); err != nil {
 			t.Skipf("'repo.Put' failed: %+v", err)
 		}
 
-		got, err := repo.Get(t.Context(), expected.Alias)
+		got, err := repo.Get(t.Context(), userId, expected.Alias)
 		if err != nil {
 			if errors.Is(err, errs.NotFound) {
 				t.Fatalf("expected no error, got %+v", err)
@@ -51,20 +51,21 @@ func TestClickhouseAnalyticRepo(t *testing.T) {
 	t.Run("PutSucceedsForValidInput", func(t *testing.T) {
 		t.Parallel()
 
+		userId := uuid.NewString()
 		expected := &domain.Analytic{
 			Alias:  uuid.NewString(),
 			Clicks: 1,
 		}
 		alias := expected.Alias
-		if err := repo.Put(t.Context(), uuid.NewString(), alias, time.Now().UTC()); err != nil {
+		if err := repo.Put(t.Context(), uuid.NewString(), alias, userId); err != nil {
 			t.Skipf("'repo.Put' failed: %+v", err)
 		}
 
-		if err := repo.Put(t.Context(), uuid.NewString(), alias, time.Now().UTC()); err != nil {
+		if err := repo.Put(t.Context(), uuid.NewString(), alias, userId); err != nil {
 			t.Skipf("'repo.Put' failed: %+v", err)
 		}
 
-		got, err := repo.Get(t.Context(), expected.Alias)
+		got, err := repo.Get(t.Context(), userId, expected.Alias)
 		if err != nil {
 			if errors.Is(err, errs.NotFound) {
 				t.Fatalf("expected no error, got %+v", err)

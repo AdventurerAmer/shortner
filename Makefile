@@ -18,7 +18,7 @@ export URL_MAPPINGS_URL
 URL_MAPPINGS_MIGRATIONS_PATH := ./internal/db/urlmapping/migrations
 export URL_MAPPINGS_MIGRATIONS_PATH
 
-ANALYTICS_URL := clickhouse://shortner:shortner@localhost:9000/analytics
+ANALYTICS_URL := clickhouse://localhost:9000?username=shortner&password=shortner&database=analytics
 export ANALYTICS_URL
 
 ANALYTICS_MIGRATIONS_PATH := ./internal/db/analytics/migrations
@@ -93,7 +93,7 @@ analytics-migrate-down:
 
 analytics-migrate-force:
 	@migrate -path $(ANALYTICS_MIGRATIONS_PATH) -database $(ANALYTICS_URL) force $(VERSION)
-
+	
 analytics-migrate-version:
 	@migrate -path $(ANALYTICS_MIGRATIONS_PATH) -database $(ANALYTICS_URL) version
 

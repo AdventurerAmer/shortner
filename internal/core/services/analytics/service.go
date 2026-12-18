@@ -13,31 +13,46 @@ type Config struct {
 	Store ports.AnalyticsStore
 }
 
-type service struct {
+type Service struct {
 	Config
 }
 
-func New(cfg Config) ports.AnalyticsService {
-	return &service{
-		Config: cfg,
-	}
+func New(cfg Config) *Service {
+	return &Service{Config: cfg}
 }
 
-func (srv *service) Get(ctx context.Context, req ports.GetAnalyticRequest) (ports.GetAnalyticResponse, error) {
-	dctx, span := telemetry.NewSpan(ctx, "Analytics Service: Get")
+func (s *Service) Get(ctx context.Context, req ports.GetAnalyticRequest) (ports.GetAnalyticResponse, error) {
+	dctx, span := telemetry.NewSpan(ctx, "analytics Service: get")
 	defer span.End()
 
 	if err := errs.Validate(&req); err != nil {
 		span.RecordError(err)
 		return ports.GetAnalyticResponse{}, err
 	}
-	stat, err := srv.Store.Get(dctx, req.Alias)
+
+	a, err := s.Store.Get(dctx, req.UserId.String(), req.Alias)
 	if err != nil {
 		span.RecordError(err)
 		return ports.GetAnalyticResponse{}, fmt.Errorf("'AnalyticStatRepo.Get' failed: %w", err)
 	}
-	resp := ports.GetAnalyticResponse{
-		Analytic: stat,
+
+	return ports.GetAnalyticResponse{Analytic: a}, nil
+}
+
+func (s *Service) GetAll(ctx context.Context, req ports.GetAnalyticsRequest) (ports.GetAnalyticsResponse, error) {
+	dctx, span := telemetry.NewSpan(ctx, "analytics service: get all")
+	defer span.End()
+
+	if err := errs.Validate(&req); err != nil {
+		span.RecordError(err)
+		return ports.GetAnalyticsResponse{}, err
 	}
-	return resp, nil
+
+	page, err := s.Store.GetAll(dctx, req.UserId.String(), req.Cursor, req.Limit)
+	if err != nil {
+		span.RecordError(err)
+		return ports.GetAnalyticsResponse{}, err
+	}
+
+	return ports.GetAnalyticsResponse{Page: page}, nil
 }

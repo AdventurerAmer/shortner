@@ -59,10 +59,7 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 		return fmt.Errorf("migrate: %w", err)
 	}
 
-	shorteningCfg := shortening.Config{
-		Store:  store,
-		NodeId: "s1",
-	}
+	shorteningCfg := shortening.Config{Store: store, NodeId: "s1"}
 	service := shortening.New(shorteningCfg)
 	h := newHandler(service)
 
