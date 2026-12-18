@@ -75,6 +75,7 @@ func (c *Consumer) Handle(ctx context.Context, e domain.Event) (fresh bool, err 
 			return fmt.Errorf("process: %w", err)
 		}
 		if !fresh {
+			c.logger.Info("processed before")
 			return nil
 		}
 		return c.handle(tctx, e)

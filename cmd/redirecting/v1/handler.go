@@ -26,8 +26,6 @@ func (h *handler) redirect(w http.ResponseWriter, r *http.Request) error {
 		return fmt.Errorf("redirect: %w", err)
 	}
 
-	// TODO: do analyics here
-
 	// http.StatusFound represents a temporary (302) redirect
 	http.Redirect(w, r, resp.LongURL, http.StatusFound)
 

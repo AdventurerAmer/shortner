@@ -10,6 +10,7 @@ import (
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
 	"github.com/AdventurerAmer/shortner/internal/platform/telemetry"
+	"github.com/google/uuid"
 )
 
 type Config struct {
@@ -46,6 +47,11 @@ func (s *Service) Redirect(ctx context.Context, req ports.RedirectRequest) (port
 		go func(e domain.Event) {
 			pctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 			defer cancel()
+
+			e.Id, err = uuid.NewV7()
+			if err != nil {
+				slog.WarnContext(pctx, "publish redirect: %w", "error", err)
+			}
 
 			if err := s.Bus.Publish(pctx, e); err != nil {
 				slog.WarnContext(pctx, "publish redirect: %w", "error", err)
