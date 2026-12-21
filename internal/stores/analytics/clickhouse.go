@@ -7,14 +7,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
 	"time"
+
+	"log/slog"
 
 	"github.com/AdventurerAmer/shortner/errs"
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
 	"github.com/AdventurerAmer/shortner/internal/platform/telemetry"
-	"github.com/AdventurerAmer/shortner/logging"
 	"github.com/ClickHouse/clickhouse-go/v2"
 )
 
@@ -52,8 +52,7 @@ func (c *ClickHouse) Get(ctx context.Context, userId, alias string) (*domain.Ana
 
 	if errors.Is(cacheErr, errs.NotFound) {
 		if err := c.cache.Put(ctx, alias, analytic, c.ttl); err != nil {
-			logger := logging.Get(ctx)
-			logger.Error("failed to set cache entry", "key", alias, "error", err)
+			slog.ErrorContext(ctx, "failed to set cache entry", "key", alias, "error", err)
 		}
 	}
 	return &analytic, nil
@@ -131,7 +130,6 @@ func decodeCursor(s string) (Cursor, error) {
 	}
 	data, err := base64.RawURLEncoding.DecodeString(s)
 	if err != nil {
-		slog.Info("malformed s", "s", s)
 		return Cursor{}, fmt.Errorf("base64: %w", err)
 	}
 	var cur Cursor

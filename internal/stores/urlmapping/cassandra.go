@@ -3,12 +3,12 @@ package urlmapping
 import (
 	"context"
 	"errors"
+	"log/slog"
 
 	"github.com/AdventurerAmer/shortner/errs"
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
 	"github.com/AdventurerAmer/shortner/internal/platform/telemetry"
-	"github.com/AdventurerAmer/shortner/logging"
 	gocql "github.com/apache/cassandra-gocql-driver/v2"
 	"github.com/google/uuid"
 )
@@ -77,8 +77,7 @@ func (repo *Cassandra) Get(ctx context.Context, alias string) (*domain.URLMappin
 	if errors.Is(cacheErr, errs.NotFound) {
 		// value of zero here indication a no TTL
 		if err := repo.cache.Put(dctx, alias, m, 0); err != nil {
-			logger := logging.Get(dctx)
-			logger.Warn("failed to set cache entry", "key", alias, "error", err)
+			slog.WarnContext(dctx, "failed to set cache entry", "key", alias, "error", err)
 		}
 	}
 	return &m, nil

@@ -16,7 +16,7 @@ import (
 )
 
 type Config struct {
-	Env           Env            `koanf:"env" validate:"required,oneof=local staging production"`
+	Env           string         `koanf:"env" validate:"required,oneof=development production"`
 	Infra         Infrastructure `koanf:"infrastructure"`
 	Observability Observability  `koanf:"observability"`
 	Services      Services       `koanf:"services"`
@@ -25,7 +25,7 @@ type Config struct {
 
 func (cfg *Config) NewLogger() *logging.Logger {
 	logger := logging.New(
-		logging.WithLocalEnv(cfg.Env == EnvLocal),
+		logging.WithLocalEnv(cfg.Env == "development"),
 		logging.WithFormat(cfg.Observability.Logging.Format),
 		logging.WithLevel(cfg.Observability.Logging.Level),
 		logging.WithAddSource(*cfg.Observability.Logging.AddSource),
@@ -92,11 +92,11 @@ func Load() (*Config, error) {
 
 func setDefaults(cfg *Config) {
 	if cfg.Env == "" {
-		cfg.Env = EnvLocal
+		cfg.Env = "development"
 	}
 
 	if cfg.Observability.Logging.Level == "" {
-		if cfg.Env == EnvLocal {
+		if cfg.Env == "development" {
 			cfg.Observability.Logging.Level = "debug"
 		} else {
 			cfg.Observability.Logging.Level = "info"
@@ -104,7 +104,7 @@ func setDefaults(cfg *Config) {
 	}
 
 	if cfg.Observability.Logging.Format == "" {
-		if cfg.Env == EnvLocal {
+		if cfg.Env == "development" {
 			cfg.Observability.Logging.Format = "text"
 		} else {
 			cfg.Observability.Logging.Format = "json"
@@ -112,7 +112,7 @@ func setDefaults(cfg *Config) {
 	}
 
 	if cfg.Observability.Logging.AddSource == nil {
-		addSource := (cfg.Env == EnvLocal || cfg.Env == EnvStaging)
+		addSource := cfg.Env == "development"
 		cfg.Observability.Logging.AddSource = &addSource
 	}
 

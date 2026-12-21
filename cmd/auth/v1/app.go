@@ -63,7 +63,7 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 		return fmt.Errorf("read auth private key: %w", err)
 	}
 
-	authPupKey, err := auth.ReadPublicKey("./secrets/auth/ed25519.pub.pem")
+	pubKey, err := auth.ReadPublicKey("./secrets/auth/ed25519.pub.pem")
 	if err != nil {
 		return fmt.Errorf("read auth public private key: %w", err)
 	}
@@ -91,11 +91,13 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 
 	srv.Go("outbox relay", nats.NewRelay(outbox.NewPostgres(pool), bus, logger).Run)
 
+	srv.Use(web.Observe())
+	srv.Use(web.RequestId())
 	srv.Use(web.Logging())
 	srv.Use(web.Recover(cfg.Env))
 	srv.Use(web.Timeout(2 * time.Second))
 
-	authed := web.Authed(auth.NewVerifier(authPupKey))
+	authed := web.Authed(auth.NewVerifier(pubKey))
 
 	srv.Handle("POST /v1/auth/register", h.register)
 	srv.Handle("POST /v1/auth/login", h.login)

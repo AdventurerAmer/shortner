@@ -1,19 +1,20 @@
+# Every five seconds, for a lively demo. Fifteen to thirty is more usual.
 global:
-  scrape_interval: 15s
-  evaluation_interval: 15s
-
-# Allow modest out-of-order samples (important with remote_write retries)
-storage:
-  tsdb:
-    out_of_order_time_window: 10m
+  scrape_interval: 5s
 
 scrape_configs:
-  # Scrape the Collector’s own metrics
-  - job_name: "otel-collector"
+  # Our services, on the host. The gateway's metrics have a port of their own.
+  - job_name: payments
     static_configs:
-      - targets: ["otel-collector:8888"]
-
-  # Scrape Prometheus itself
-  - job_name: "prometheus"
-    static_configs:
-      - targets: ["localhost:9090"]
+      - targets: ["host.docker.internal:3031"]
+        labels: {service: analytics}
+      - targets: ["host.docker.internal:3032"]
+        labels: {service: auth}
+      - targets: ["host.docker.internal:3033"]
+        labels: {service: worker}
+      - targets: ["host.docker.internal:3034"]
+        labels: {service: notify}
+      - targets: ["host.docker.internal:3035"]
+        labels: {service: redirecting}
+      - targets: ["host.docker.internal:3036"]
+        labels: {service: shortening}

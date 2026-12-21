@@ -67,7 +67,7 @@ func NewHttpHandler(handler http.Handler, serviceName string) http.Handler {
 }
 
 func GetTracer() Tracer {
-	tr := otel.GetTracerProvider().Tracer(serviceName)
+	tr := otel.GetTracerProvider().Tracer("")
 	return tr
 }
 
@@ -80,7 +80,7 @@ var Int64Attr = attribute.Int64
 var BoolAttr = attribute.Bool
 
 func NewSpan(ctx context.Context, name string, attrs ...Attribute) (context.Context, Span) {
-	tr := otel.GetTracerProvider().Tracer(serviceName)
+	tr := otel.GetTracerProvider().Tracer("")
 	dctx, sp := tr.Start(ctx, name, trace.WithAttributes(attrs...))
 	return dctx, sp
 }

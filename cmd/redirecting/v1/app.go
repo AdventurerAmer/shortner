@@ -77,6 +77,8 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 		return cassandra.Ping(ctx, session)
 	})
 
+	srv.Use(web.Observe())
+	srv.Use(web.RequestId())
 	srv.Use(web.Logging())
 	srv.Use(web.Recover(cfg.Env))
 	srv.Use(web.Timeout(2 * time.Second))

@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/ThreeDotsLabs/humanslog"
 )
@@ -64,17 +65,11 @@ func New(opts ...Option) *Logger {
 	return logger
 }
 
-type loggerCtxKey struct{}
+type attrsKey struct{}
 
-func Set(ctx context.Context, logger *Logger) context.Context {
-	return context.WithValue(ctx, loggerCtxKey{}, logger)
-}
-
-func Get(ctx context.Context) *Logger {
-	if logger, ok := ctx.Value(loggerCtxKey{}).(*Logger); ok {
-		return logger
-	}
-	return slog.Default()
+func With(ctx context.Context, attrs ...slog.Attr) context.Context {
+	prev, _ := ctx.Value(attrsKey{}).([]slog.Attr)
+	return context.WithValue(ctx, attrsKey{}, slices.Concat(prev, attrs))
 }
 
 func replaceAttrLocal(groups []string, attr slog.Attr) slog.Attr {

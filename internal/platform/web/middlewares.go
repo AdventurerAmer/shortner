@@ -11,22 +11,20 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/AdventurerAmer/shortner/config"
 	"github.com/AdventurerAmer/shortner/internal/core/services/auth"
 	"github.com/AdventurerAmer/shortner/internal/platform/telemetry"
 	"github.com/AdventurerAmer/shortner/logging"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
-	"go.opentelemetry.io/otel/metric"
 	"go.opentelemetry.io/otel/propagation"
 	semconv "go.opentelemetry.io/otel/semconv/v1.24.0"
 )
 
 type Handler func(w http.ResponseWriter, r *http.Request) error
 
-func (f Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if err := f(w, r); err != nil {
+func (fn Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if err := fn(w, r); err != nil {
 		WriteError(err, w, r)
 	}
 }
@@ -53,8 +51,7 @@ func Trace() Middleware {
 			rw := &responseWriter{ResponseWriter: w, statusCode: http.StatusOK}
 
 			traceId := telemetry.GetTraceId(sctx)
-			logger := logging.Get(sctx).With(slog.String("correlationId", traceId.String()))
-			dctx := logging.Set(sctx, logger)
+			dctx := logging.With(r.Context(), slog.String("correlation_id", traceId.String()))
 
 			next.ServeHTTP(rw, r.WithContext(dctx))
 
@@ -66,48 +63,17 @@ func Trace() Middleware {
 	}
 }
 
-func Measure() Middleware {
-	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			start := time.Now()
-
-			rw := &responseWriter{
-				ResponseWriter: w,
-				statusCode:     http.StatusOK,
-			}
-
-			next.ServeHTTP(rw, r)
-
-			latency := time.Since(start).Milliseconds()
-
-			attribs := attribute.NewSet(
-				attribute.String("route", r.URL.Path),
-				attribute.String("method", r.Method),
-				attribute.Int("status_code", rw.statusCode),
-			)
-
-			telemetry.RequestsLatency.Record(r.Context(),
-				latency,
-				metric.WithAttributeSet(attribs))
-
-			telemetry.RequestsCounter.Add(r.Context(), 1, metric.WithAttributeSet(attribs))
-		})
-	}
-}
-
-func Recover(env config.Env) Middleware {
+func Recover(env string) Middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			defer func() {
 				if rec := recover(); rec != nil {
-					logger := logging.Get(r.Context())
-
 					err := fmt.Errorf("%+v", rec)
-					if env == config.EnvProduction {
-						logger.Error("recovered from panic", "error", err)
+					if env == "producation" {
+						slog.ErrorContext(r.Context(), "recovered from panic", "error", err)
 					} else {
 						stackTrace := string(debug.Stack())
-						logger.Error("recovered from panic", "error", err, "stack-trace", stackTrace)
+						slog.ErrorContext(r.Context(), "recovered from panic", "error", err, "stack-trace", stackTrace)
 					}
 
 					WriteError(err, w, r)
@@ -122,10 +88,8 @@ func Recover(env config.Env) Middleware {
 func Timeout(timeout time.Duration) Middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-
 			dctx, cancel := context.WithTimeout(r.Context(), timeout)
 			defer cancel()
-
 			next.ServeHTTP(w, r.WithContext(dctx))
 		})
 	}
@@ -154,8 +118,9 @@ func Logging() Middleware {
 			next.ServeHTTP(rw, r)
 
 			latency := fmt.Sprintf("%dms", time.Since(start).Milliseconds())
-			logger := logging.Get(r.Context())
-			logger.Info(
+
+			slog.InfoContext(
+				r.Context(),
 				"HTTP Request Processed",
 				"method", r.Method,
 				"path", r.URL.Path,

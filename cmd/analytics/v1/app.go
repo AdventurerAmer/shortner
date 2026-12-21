@@ -15,6 +15,7 @@ import (
 	"github.com/AdventurerAmer/shortner/internal/core/services/auth"
 	analyicsdb "github.com/AdventurerAmer/shortner/internal/db/analytics"
 	"github.com/AdventurerAmer/shortner/internal/platform/clickhouse"
+	"github.com/AdventurerAmer/shortner/internal/platform/telemetry"
 	"github.com/AdventurerAmer/shortner/internal/platform/web"
 	analyticsstore "github.com/AdventurerAmer/shortner/internal/stores/analytics"
 	"github.com/AdventurerAmer/shortner/logging"
@@ -38,7 +39,14 @@ func Run() int {
 }
 
 func run(cfg *config.Config, logger *logging.Logger) error {
-	authPupKey, err := auth.ReadPublicKey("./secrets/auth/ed25519.pub.pem")
+	stopTelemetry, err := telemetry.Setup(context.Background(), telemetry.Options{
+		Service: "analytics",
+		Version: "0.0.1",
+		Env:     cfg.Env,
+	})
+	defer func() { _ = stopTelemetry(context.Background()) }()
+	
+	pubKey, err := auth.ReadPublicKey("./secrets/auth/ed25519.pub.pem")
 	if err != nil {
 		return fmt.Errorf("read auth public private key: %w", err)
 	}
@@ -58,18 +66,17 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 
 	store := analyticsstore.NewClickHouse(conn, ports.NewCacheStub(), 5*time.Minute)
 
-	analyticsCfg := analytics.Config{Store: store}
-	service := analytics.New(analyticsCfg)
+	service := analytics.New(analytics.Config{Store: store})
 
 	srv := web.New(logger)
 	srv.AddCheck("clickhouse", conn.Ping)
 
+	srv.Use(web.Observe())
+	srv.Use(web.RequestId())
 	srv.Use(web.Logging())
 	srv.Use(web.Recover(cfg.Env))
 	srv.Use(web.Timeout(2 * time.Second))
-
-	authed := web.Authed(auth.NewVerifier(authPupKey))
-	srv.Use(authed)
+	srv.Use(web.Authed(auth.NewVerifier(pubKey)))
 
 	h := newHandlers(service)
 	srv.Handle("GET /v1/analytic/{alias}", h.getAnalytic)

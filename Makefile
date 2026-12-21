@@ -111,34 +111,34 @@ gen-auth-keys:
 PHONY: run-migrate
 run-migrate:
 	@go build -o ./bin/migrate ./cmd/migrate
-	@./bin/migrate -env-file=.env.local
+	@./bin/migrate -env-file=.env.development
 
 # services
 PHONY: run-analytics run-auth run-clicks run-notify run-redirecting run-shortening
 
 run-auth:
 	@go build -o ./bin/auth ./cmd/auth
-	@./bin/auth -env-file=.env.local
+	@./bin/auth -env-file=.env.development
 
 run-shortening:
 	@go build -o ./bin/shortening ./cmd/shortening
-	@./bin/shortening -env-file=.env.local
+	@./bin/shortening -env-file=.env.development
 
 run-redirecting:
 	@go build -o ./bin/redirecting ./cmd/redirecting
-	@./bin/redirecting -env-file=.env.local
+	@./bin/redirecting -env-file=.env.development
 
 run-analytics:
 	@go build -o ./bin/analytics ./cmd/analytics
-	@./bin/analytics -env-file=.env.local
+	@./bin/analytics -env-file=.env.development
 
 run-worker:
 	@go build -o ./bin/worker ./cmd/worker
-	@./bin/worker -env-file=.env.local
+	@./bin/worker -env-file=.env.development
 
 run-notify:
 	@go build -o ./bin/notify ./cmd/notify
-	@./bin/notify -env-file=.env.local
+	@./bin/notify -env-file=.env.development
 
 # docker
 PHONY: up down
