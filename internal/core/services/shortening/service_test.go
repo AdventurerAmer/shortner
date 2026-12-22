@@ -8,18 +8,29 @@ import (
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
 	urlmappingdb "github.com/AdventurerAmer/shortner/internal/db/urlmapping"
 	"github.com/AdventurerAmer/shortner/internal/platform/cassandra"
+	"github.com/AdventurerAmer/shortner/internal/platform/testkit"
 	urlmappingstore "github.com/AdventurerAmer/shortner/internal/stores/urlmapping"
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
 	"github.com/google/uuid"
 )
 
-func TestShorteningService_CassandraRepo(t *testing.T) {
-	session := cassandra.NewTestContainer(t, urlmappingdb.Migrations)
-	store := urlmappingstore.NewCassandra(session, ports.NewCacheStub())
+var cassandraURL string
 
-	cfg := Config{Store: store}
-	service := New(cfg)
+func TestMain(m *testing.M) {
+	testkit.Main(m, func(k *testkit.Kit) {
+		cassandraURL = k.Cassandra(urlmappingdb.Migrations)
+	})
+}
+
+func TestShorteningService_CassandraRepo(t *testing.T) {
+	session, err := cassandra.Connect(t.Context(), cassandraURL)
+	if err != nil {
+		t.Fatalf("connect: %+v", err)
+	}
+
+	store := urlmappingstore.NewCassandra(session, ports.NewCacheStub())
+	service := New(Config{Store: store})
 
 	t.Run("ShortenSucceedsForValidInput", func(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Second)

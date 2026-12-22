@@ -59,8 +59,7 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 		return fmt.Errorf("migrate: %w", err)
 	}
 
-	shorteningCfg := shortening.Config{Store: store, NodeId: "s1"}
-	service := shortening.New(shorteningCfg)
+	service := shortening.New(shortening.Config{Store: store, NodeId: "s1"})
 	h := newHandler(service)
 
 	srv := web.New(logger)
@@ -68,7 +67,6 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 		return cassandra.Ping(ctx, session)
 	})
 
-	srv.Use(web.Observe())
 	srv.Use(web.RequestId())
 	srv.Use(web.Logging())
 	srv.Use(web.Recover(cfg.Env))

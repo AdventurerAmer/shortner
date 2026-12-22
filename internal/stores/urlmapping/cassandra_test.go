@@ -9,7 +9,6 @@ import (
 	"github.com/AdventurerAmer/shortner/errs"
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
-	urlmappingdb "github.com/AdventurerAmer/shortner/internal/db/urlmapping"
 	"github.com/AdventurerAmer/shortner/internal/platform/cassandra"
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
@@ -19,8 +18,12 @@ import (
 func TestCassandraURLMappingRepo(t *testing.T) {
 	t.Parallel()
 
-	session := cassandra.NewTestContainer(t, urlmappingdb.Migrations)
-	repo := NewCassandra(session, ports.NewCacheStub())
+	session, err := cassandra.Connect(t.Context(), cassandraURL)
+	if err != nil {
+		t.Fatalf("connect: %+v", err)
+	}
+
+	store := NewCassandra(session, ports.NewCacheStub())
 
 	exampleURL := "www.example.com/examples"
 
@@ -34,10 +37,10 @@ func TestCassandraURLMappingRepo(t *testing.T) {
 			LongURL:   exampleURL,
 			CreatedAt: time.Now().UTC(),
 		}
-		if err := repo.Create(ctx, expected); err != nil {
+		if err := store.Create(ctx, expected); err != nil {
 			t.Fatalf("expected no error, got %+v", nil)
 		}
-		got, err := repo.Get(ctx, expected.Alias)
+		got, err := store.Get(ctx, expected.Alias)
 		if err != nil {
 			if errors.Is(err, errs.NotFound) {
 				t.Fatalf("expected no error, got %+v", err)
@@ -58,11 +61,11 @@ func TestCassandraURLMappingRepo(t *testing.T) {
 			LongURL:   exampleURL,
 			CreatedAt: time.Now().UTC(),
 		}
-		if err := repo.Create(t.Context(), expected); err != nil {
+		if err := store.Create(t.Context(), expected); err != nil {
 			t.Skipf("failed to create url mapping: %+v", err)
 		}
 
-		got, err := repo.Get(t.Context(), expected.Alias)
+		got, err := store.Get(t.Context(), expected.Alias)
 		if err != nil {
 			t.Fatalf("expected no error, got %+v", err)
 		}

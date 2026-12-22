@@ -42,9 +42,8 @@ func Connect(ctx context.Context, url string) (*pgxpool.Pool, error) {
 	return pool, nil
 }
 
-// Migrate applies the migrations that haven't run yet.
-func Migrate(url string, fs embed.FS) error {
-	src, err := iofs.New(fs, "migrations")
+func Migrate(url string, migrations embed.FS) error {
+	src, err := iofs.New(migrations, "migrations")
 	if err != nil {
 		return err
 	}

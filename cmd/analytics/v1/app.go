@@ -45,7 +45,7 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 		Env:     cfg.Env,
 	})
 	defer func() { _ = stopTelemetry(context.Background()) }()
-	
+
 	pubKey, err := auth.ReadPublicKey("./secrets/auth/ed25519.pub.pem")
 	if err != nil {
 		return fmt.Errorf("read auth public private key: %w", err)
@@ -71,7 +71,6 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 	srv := web.New(logger)
 	srv.AddCheck("clickhouse", conn.Ping)
 
-	srv.Use(web.Observe())
 	srv.Use(web.RequestId())
 	srv.Use(web.Logging())
 	srv.Use(web.Recover(cfg.Env))

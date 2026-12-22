@@ -91,7 +91,6 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 
 	srv.Go("outbox relay", nats.NewRelay(outbox.NewPostgres(pool), bus, logger).Run)
 
-	srv.Use(web.Observe())
 	srv.Use(web.RequestId())
 	srv.Use(web.Logging())
 	srv.Use(web.Recover(cfg.Env))

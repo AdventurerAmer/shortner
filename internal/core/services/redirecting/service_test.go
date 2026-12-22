@@ -8,29 +8,39 @@ import (
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
 	urlmappingdb "github.com/AdventurerAmer/shortner/internal/db/urlmapping"
 	"github.com/AdventurerAmer/shortner/internal/platform/cassandra"
+	"github.com/AdventurerAmer/shortner/internal/platform/testkit"
 	urlmappingstore "github.com/AdventurerAmer/shortner/internal/stores/urlmapping"
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
 	"github.com/google/uuid"
 )
 
-func TestRedirectingService_CassandraRepo(t *testing.T) {
-	session := cassandra.NewTestContainer(t, urlmappingdb.Migrations)
-	store := urlmappingstore.NewCassandra(session, ports.NewCacheStub())
+var cassandraURL string
 
-	cfg := Config{Store: store, Bus: ports.NewBusStub()}
-	service := New(cfg)
+func TestMain(m *testing.M) {
+	testkit.Main(m, func(k *testkit.Kit) {
+		cassandraURL = k.Cassandra(urlmappingdb.Migrations)
+	})
+}
+
+func TestRedirectingService(t *testing.T) {
+	session, err := cassandra.Connect(t.Context(), cassandraURL)
+	if err != nil {
+		t.Fatalf("connect: %+v", err)
+	}
+
+	store := urlmappingstore.NewCassandra(session, ports.NewCacheStub())
+	service := New(Config{Store: store, Bus: ports.NewBusStub()})
 
 	t.Run("RedirectSucceedsForValidInput", func(t *testing.T) {
 		m := domain.URLMapping{
-			Alias:     uuid.NewString(),
-			UserId:    uuid.New(),
-			LongURL:   "www.example.com/example/123",
-			CreatedAt: time.Now().UTC(),
+			Alias:   "1234567890123",
+			UserId:  uuid.New(),
+			LongURL: "www.example.com/example/123",
 		}
 
 		if err := store.Create(t.Context(), &m); err != nil {
-			t.Skipf("failed to create url mapping: %+v", err)
+			t.Skipf("create url mapping: %+v", err)
 		}
 
 		req := ports.RedirectRequest{Alias: m.Alias}
