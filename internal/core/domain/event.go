@@ -6,26 +6,29 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"go.opentelemetry.io/otel/propagation"
 )
 
 type Event struct {
-	Id        uuid.UUID `json:"id"`
-	Type      string    `json:"type"`
-	UserId    uuid.UUID `json:"userId"`
-	CreatedAt time.Time `json:"createdAt"`
-	Payload   []byte    `json:"payload"`
+	Id           uuid.UUID              `json:"id"`
+	Type         string                 `json:"type"`
+	AggregateId  uuid.UUID              `json:"aggregateId"`
+	OccurredAt   time.Time              `json:"occurredAt"`
+	Payload      json.RawMessage        `json:"payload"`
+	TraceContent propagation.MapCarrier `json:"traceContext"`
 }
 
-func NewEvent[P any](userId uuid.UUID, t string, payload P) (Event, error) {
+func NewEvent[P any](aggregateId uuid.UUID, t string, payload P) (Event, error) {
 	data, err := json.Marshal(payload)
 	if err != nil {
 		return Event{}, fmt.Errorf("marshal: %w", err)
 	}
 
 	return Event{
-		UserId:  userId,
-		Type:    t,
-		Payload: data,
+		Id:          uuid.Must(uuid.NewV7()),
+		AggregateId: aggregateId,
+		Type:        t,
+		Payload:     data,
 	}, nil
 }
 

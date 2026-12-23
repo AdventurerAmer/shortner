@@ -125,7 +125,7 @@ func (c *Consumer) deliver(ctx context.Context, msg jetstream.Msg) {
 		logger.ErrorContext(ctx, "events: parked, can't be read", "error", err)
 		_ = msg.TermWithReason("can't be read")
 	}
-	logger = logger.With("event", e.Id, "type", e.Type, "userId", e.UserId)
+	logger = logger.With("event", e.Id, "type", e.Type, "userId", e.AggregateId)
 	hctx, cancel := context.WithTimeout(ctx, handleTimeout)
 	defer cancel()
 

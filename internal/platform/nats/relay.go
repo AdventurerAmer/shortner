@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
+	"github.com/AdventurerAmer/shortner/internal/platform/telemetry"
 	"github.com/AdventurerAmer/shortner/logging"
 	"github.com/google/uuid"
 )
@@ -74,7 +75,7 @@ func (r *Relay) drain(ctx context.Context) (int, error) {
 		}
 
 		for _, e := range batch {
-			if failed = r.bus.Publish(tctx, e); failed != nil {
+			if failed = r.bus.Publish(telemetry.Extract(tctx, e.TraceContent), e); failed != nil {
 				break
 			}
 			sent = append(sent, e.Id)

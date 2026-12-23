@@ -6,6 +6,7 @@ CREATE TABLE outbox (
     type          text        NOT NULL,
     payload       bytea       NOT NULL,
     created_at    timestamptz NOT NULL     DEFAULT now(),
+    trace_context jsonb       NOT NULL     DEFAULT '{}',
     published_at  timestamptz
 );
 

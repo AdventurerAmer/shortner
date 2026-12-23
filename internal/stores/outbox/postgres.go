@@ -7,6 +7,7 @@ import (
 
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
 	"github.com/AdventurerAmer/shortner/internal/platform/postgres"
+	"github.com/AdventurerAmer/shortner/internal/platform/telemetry"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -24,10 +25,10 @@ func NewPostgres(pool *pgxpool.Pool) *Postgres {
 
 func (p *Postgres) Add(ctx context.Context, e domain.Event) error {
 	const query = `
-		INSERT INTO outbox(user_id, type, payload)
+		INSERT INTO outbox(user_id, type, payload, trace_context)
 		VALUES($1, $2, $3)`
 
-	if _, err := postgres.Exec(ctx, p.pool, query, e.UserId, e.Type, e.Payload); err != nil {
+	if _, err := postgres.Exec(ctx, p.pool, query, e.AggregateId, e.Type, e.Payload, telemetry.Carry(ctx)); err != nil {
 		return err
 	}
 	notify := `SELECT pg_notify('outbox', '')`
@@ -55,7 +56,7 @@ func (p *Postgres) WaitForNotification(ctx context.Context, wake chan<- struct{}
 
 func (p *Postgres) Claim(ctx context.Context, count int) ([]domain.Event, error) {
 	const query = `
-		SELECT id, user_id, type, payload, created_at FROM outbox
+		SELECT id, user_id, type, payload, created_at, trace_context FROM outbox
 		WHERE published_at IS NULL ORDER BY id LIMIT $1 FOR UPDATE SKIP LOCKED`
 
 	rows, err := postgres.Query(ctx, p.pool, query, count)
@@ -65,7 +66,7 @@ func (p *Postgres) Claim(ctx context.Context, count int) ([]domain.Event, error)
 
 	batch, err := pgx.CollectRows(rows,
 		func(row pgx.CollectableRow) (e domain.Event, err error) {
-			err = row.Scan(&e.Id, &e.UserId, &e.Type, &e.Payload, &e.CreatedAt)
+			err = row.Scan(&e.Id, &e.AggregateId, &e.Type, &e.Payload, &e.OccurredAt, &e.TraceContent)
 			return e, err
 		})
 	if err != nil {
