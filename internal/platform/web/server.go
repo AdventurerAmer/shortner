@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/AdventurerAmer/shortner/logging"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
 type Check func(ctx context.Context) error
@@ -36,6 +37,7 @@ func New(logger *logging.Logger) *Server {
 		mux:    http.NewServeMux(),
 		checks: make(map[string]Check),
 	}
+	s.mux.Handle("GET /metrics", promhttp.Handler())
 	s.mux.HandleFunc("GET /healthz", s.healthz)
 	s.mux.HandleFunc("GET /readyz", s.readyz)
 	return s

@@ -14,7 +14,6 @@ import (
 	"github.com/AdventurerAmer/shortner/errs"
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
-	"github.com/AdventurerAmer/shortner/internal/platform/telemetry"
 	"github.com/ClickHouse/clickhouse-go/v2"
 )
 
@@ -29,11 +28,8 @@ func NewClickHouse(conn clickhouse.Conn, cache ports.Cache, ttl time.Duration) *
 }
 
 func (c *ClickHouse) Get(ctx context.Context, userId, alias string) (*domain.Analytic, error) {
-	dctx, span := telemetry.NewSpan(ctx, "clickHouse analytics store: get")
-	defer span.End()
-
 	analytic := domain.Analytic{Alias: alias}
-	cacheErr := c.cache.Get(dctx, alias, &analytic)
+	cacheErr := c.cache.Get(ctx, alias, &analytic)
 	if cacheErr == nil {
 		return &analytic, nil
 	}
@@ -41,9 +37,8 @@ func (c *ClickHouse) Get(ctx context.Context, userId, alias string) (*domain.Ana
 		     FROM analytics.analytics
 		     WHERE user_id = ? AND alias = ?
 		     GROUP BY (user_id, alias)`
-	row := c.conn.QueryRow(dctx, stmt, userId, alias)
+	row := c.conn.QueryRow(ctx, stmt, userId, alias)
 	if err := row.Scan(&analytic.Clicks, &analytic.CreatedAt); err != nil {
-		span.RecordError(err)
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("analytic %w", errs.NotFound)
 		}
@@ -59,9 +54,6 @@ func (c *ClickHouse) Get(ctx context.Context, userId, alias string) (*domain.Ana
 }
 
 func (c *ClickHouse) GetAll(ctx context.Context, userId, cursor string, limit int) (*domain.Page[domain.Analytic], error) {
-	dctx, span := telemetry.NewSpan(ctx, "clickHouse analytics store: get all")
-	defer span.End()
-
 	cur, err := decodeCursor(cursor)
 	if err != nil {
 		return nil, fmt.Errorf("decode cursor: %w", err)
@@ -74,7 +66,7 @@ func (c *ClickHouse) GetAll(ctx context.Context, userId, cursor string, limit in
 			 ORDER BY created_at DESC, alias DESC
 			 LIMIT $3`
 
-	rows, err := c.conn.Query(dctx, stmt, userId, cur.Alias, limit+1)
+	rows, err := c.conn.Query(ctx, stmt, userId, cur.Alias, limit+1)
 	if err != nil {
 		return nil, fmt.Errorf("query: %w", err)
 	}
@@ -140,12 +132,8 @@ func decodeCursor(s string) (Cursor, error) {
 }
 
 func (c *ClickHouse) Put(ctx context.Context, eventId, userId, alias string) error {
-	dctx, span := telemetry.NewSpan(ctx, "clickHouse analytics store: put")
-	defer span.End()
-
 	stmt := `INSERT INTO analytics.analytics (event_id, user_id, alias) VALUES (?, ?, ?)`
-	if err := c.conn.Exec(dctx, stmt, eventId, userId, alias); err != nil {
-		span.RecordError(err)
+	if err := c.conn.Exec(ctx, stmt, eventId, userId, alias); err != nil {
 		return err
 	}
 	return nil

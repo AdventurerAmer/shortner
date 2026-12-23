@@ -7,8 +7,6 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
-
-	"github.com/AdventurerAmer/shortner/internal/platform/telemetry"
 )
 
 func ReadJSON(r *http.Request, v any) error {
@@ -62,7 +60,7 @@ func WriteJSON(resp any, status int, w http.ResponseWriter) {
 
 func WriteError(err error, w http.ResponseWriter, r *http.Request) {
 	status := errToStatus(err)
-	resp := newErrorResponse(err, telemetry.GetTraceId(r.Context()).String())
+	resp := newErrorResponse(err, RequestIDFrom(r.Context()))
 	if status >= 500 {
 		slog.ErrorContext(r.Context(), "internal server error", "error", err)
 	}

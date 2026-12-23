@@ -16,6 +16,8 @@ import (
 	"github.com/AdventurerAmer/shortner/internal/platform/postgres"
 )
 
+var version = "unkown"
+
 func main() {
 	cfg, err := config.Load()
 	if err != nil {
@@ -23,7 +25,10 @@ func main() {
 		os.Exit(1)
 	}
 
-	logger := cfg.NewLogger().With(slog.String("service", "migrate"))
+	logger := cfg.NewLogger().With(
+		slog.String("service", "migrate"),
+		slog.String("version", version),
+	)
 	if err := run(cfg); err != nil {
 		logger.Error("run failed", "error", err)
 		os.Exit(1)
@@ -32,19 +37,19 @@ func main() {
 
 func run(cfg *config.Config) error {
 	if err := postgres.Migrate(cfg.Infra.Postgres.AuthURL, authdb.Migrations); err != nil {
-		return fmt.Errorf("authdb: %w", err)
+		return fmt.Errorf("auth database: %w", err)
 	}
 
 	if err := postgres.Migrate(cfg.Infra.Postgres.NotifyURL, notifydb.Migrations); err != nil {
-		return fmt.Errorf("notifydb: %w", err)
+		return fmt.Errorf("notify database: %w", err)
 	}
 
 	if err := cassandra.Migrate(cfg.Infra.Cassandra.URL, urlmappingdb.Migrations); err != nil {
-		return fmt.Errorf("urlmappingdb: %w", err)
+		return fmt.Errorf("urlmapping database: %w", err)
 	}
 
 	if err := clickhouse.Migrate(cfg.Infra.ClickHouse.URL, analyticsdb.Migrations); err != nil {
-		return fmt.Errorf("analyticsdb: %w", err)
+		return fmt.Errorf("analytics database: %w", err)
 	}
 
 	return nil

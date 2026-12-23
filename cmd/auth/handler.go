@@ -1,11 +1,10 @@
-package v1
+package main
 
 import (
 	"net/http"
 
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
 	"github.com/AdventurerAmer/shortner/internal/platform/web"
-	"github.com/AdventurerAmer/shortner/internal/platform/telemetry"
 )
 
 type handler struct {
@@ -17,15 +16,12 @@ func newHandler(service ports.AuthService) *handler {
 }
 
 func (h *handler) register(w http.ResponseWriter, r *http.Request) error {
-	dctx, span := telemetry.NewSpan(r.Context(), "handler: register")
-	defer span.End()
-
 	var req ports.RegisterRequest
 	if err := web.ReadJSON(r, &req); err != nil {
 		return err
 	}
 
-	resp, err := h.service.Register(dctx, req)
+	resp, err := h.service.Register(r.Context(), req)
 	if err != nil {
 		return err
 	}
@@ -35,15 +31,12 @@ func (h *handler) register(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (h *handler) login(w http.ResponseWriter, r *http.Request) error {
-	dctx, span := telemetry.NewSpan(r.Context(), "handler: login")
-	defer span.End()
-
 	var req ports.LoginRequest
 	if err := web.ReadJSON(r, &req); err != nil {
 		return err
 	}
 
-	resp, err := h.service.Login(dctx, req)
+	resp, err := h.service.Login(r.Context(), req)
 	if err != nil {
 		return err
 	}
@@ -53,15 +46,12 @@ func (h *handler) login(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (h *handler) logout(w http.ResponseWriter, r *http.Request) error {
-	dctx, span := telemetry.NewSpan(r.Context(), "handler: logout")
-	defer span.End()
-
 	var req ports.LogoutRequest
 	if err := web.ReadJSON(r, &req); err != nil {
 		return err
 	}
 
-	resp, err := h.service.Logout(dctx, req)
+	resp, err := h.service.Logout(r.Context(), req)
 	if err != nil {
 		return err
 	}
@@ -71,15 +61,12 @@ func (h *handler) logout(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (h *handler) refresh(w http.ResponseWriter, r *http.Request) error {
-	dctx, span := telemetry.NewSpan(r.Context(), "handler: logout")
-	defer span.End()
-
 	var req ports.RefreshRequest
 	if err := web.ReadJSON(r, &req); err != nil {
 		return err
 	}
 
-	resp, err := h.service.Refresh(dctx, req)
+	resp, err := h.service.Refresh(r.Context(), req)
 	if err != nil {
 		return err
 	}
@@ -89,11 +76,8 @@ func (h *handler) refresh(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (h *handler) me(w http.ResponseWriter, r *http.Request) error {
-	dctx, span := telemetry.NewSpan(r.Context(), "handler: me")
-	defer span.End()
-
 	req := ports.GetUserRequest{Id: web.UserId(r.Context())}
-	resp, err := h.service.GetUser(dctx, req)
+	resp, err := h.service.GetUser(r.Context(), req)
 	if err != nil {
 		return err
 	}
@@ -103,15 +87,12 @@ func (h *handler) me(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (h *handler) sendVerification(w http.ResponseWriter, r *http.Request) error {
-	dctx, span := telemetry.NewSpan(r.Context(), "handler: sendVerification")
-	defer span.End()
-
 	var req ports.SendVerificationRequest
 	if err := web.ReadJSON(r, &req); err != nil {
 		return err
 	}
 
-	resp, err := h.service.SendVerification(dctx, req)
+	resp, err := h.service.SendVerification(r.Context(), req)
 	if err != nil {
 		return err
 	}
@@ -121,12 +102,9 @@ func (h *handler) sendVerification(w http.ResponseWriter, r *http.Request) error
 }
 
 func (h *handler) verify(w http.ResponseWriter, r *http.Request) error {
-	dctx, span := telemetry.NewSpan(r.Context(), "handler: verify")
-	defer span.End()
-
 	token := r.URL.Query().Get("token")
 	req := ports.VerifyRequest{Token: token}
-	resp, err := h.service.VerifyUser(dctx, req)
+	resp, err := h.service.VerifyUser(r.Context(), req)
 	if err != nil {
 		return err
 	}
@@ -136,15 +114,12 @@ func (h *handler) verify(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (h *handler) forgotPassword(w http.ResponseWriter, r *http.Request) error {
-	dctx, span := telemetry.NewSpan(r.Context(), "handler: forgotPassword")
-	defer span.End()
-
 	var req ports.ForgotPasswordRequest
 	if err := web.ReadJSON(r, &req); err != nil {
 		return err
 	}
 
-	resp, err := h.service.ForgotPassword(dctx, req)
+	resp, err := h.service.ForgotPassword(r.Context(), req)
 	if err != nil {
 		return err
 	}
@@ -154,15 +129,12 @@ func (h *handler) forgotPassword(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (h *handler) resetPassword(w http.ResponseWriter, r *http.Request) error {
-	dctx, span := telemetry.NewSpan(r.Context(), "handler: resetPassword")
-	defer span.End()
-
 	var req ports.ResetPasswordRequest
 	if err := web.ReadJSON(r, &req); err != nil {
 		return err
 	}
 
-	resp, err := h.service.ResetPassword(dctx, req)
+	resp, err := h.service.ResetPassword(r.Context(), req)
 	if err != nil {
 		return err
 	}

@@ -6,19 +6,18 @@ import (
 	"log/slog"
 	"net/http"
 	"runtime/debug"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/promauto"
 
 	"github.com/AdventurerAmer/shortner/internal/core/services/auth"
-	"github.com/AdventurerAmer/shortner/internal/platform/telemetry"
-	"github.com/AdventurerAmer/shortner/logging"
-	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 	"go.opentelemetry.io/otel/attribute"
-	"go.opentelemetry.io/otel/codes"
-	"go.opentelemetry.io/otel/propagation"
-	semconv "go.opentelemetry.io/otel/semconv/v1.24.0"
+	"go.opentelemetry.io/otel/trace"
 )
 
 type Handler func(w http.ResponseWriter, r *http.Request) error
@@ -31,35 +30,56 @@ func (fn Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 type Middleware func(next http.Handler) http.Handler
 
-func Trace() Middleware {
+var requestDuration = promauto.NewHistogramVec(prometheus.HistogramOpts{
+	Name: "http_request_duration_seconds",
+	Help: "How long HTTP requests took, by method, route and status code.",
+	// A millisecond to ten seconds: every timeout we have is shorter.
+	Buckets: []float64{.001, .0025, .005, .01, .025, .05, .1, .25, .5, 1, 2.5, 5, 10},
+}, []string{"method", "route", "code"})
+
+type routeKey struct{}
+
+// Routes wraps a ServeMux, and tells Observe which pattern matched, like
+// /v1/wallets/{id}. With a mux inside a mux, the innermost one wins.
+func Routes() Middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			ctx := otel.GetTextMapPropagator().Extract(
-				r.Context(),
-				propagation.HeaderCarrier(r.Header),
-			)
-
-			spanName := fmt.Sprintf("%s %s", r.Method, r.URL.Path)
-
-			sctx, span := telemetry.NewSpan(ctx, spanName, semconv.HTTPMethodKey.String(r.Method),
-				semconv.HTTPTargetKey.String(r.URL.Path),
-				semconv.HTTPSchemeKey.String(r.URL.Scheme),
-				semconv.NetHostNameKey.String(r.Host),
-				attribute.String("http.user_agent", r.UserAgent()))
-			defer span.End()
-
-			rw := &responseWriter{ResponseWriter: w, statusCode: http.StatusOK}
-
-			traceId := telemetry.GetTraceId(sctx)
-			dctx := logging.With(r.Context(), slog.String("correlation_id", traceId.String()))
-
-			next.ServeHTTP(rw, r.WithContext(dctx))
-
-			span.SetAttributes(semconv.HTTPStatusCodeKey.Int(rw.statusCode))
-			if rw.statusCode >= 500 {
-				span.SetStatus(codes.Error, http.StatusText(rw.statusCode))
+			next.ServeHTTP(w, r) // which sets r.Pattern
+			route, ok := r.Context().Value(routeKey{}).(*string)
+			if i := strings.Index(r.Pattern, "/"); ok && *route == "" && i >= 0 {
+				*route = r.Pattern[i:] // without the method
 			}
 		})
+	}
+}
+
+func Observe(opts ...otelhttp.Option) Middleware {
+	opts = append(opts, otelhttp.WithFilter(func(r *http.Request) bool { return !quiet(r) }))
+	traced := otelhttp.NewMiddleware("http", opts...)
+	return func(next http.Handler) http.Handler {
+		return traced(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if quiet(r) {
+				next.ServeHTTP(w, r)
+				return
+			}
+			start := time.Now()
+			route := new(string)
+			rec := &statusRecorder{ResponseWriter: w}
+			next.ServeHTTP(rec, r.WithContext(context.WithValue(r.Context(), routeKey{}, route)))
+
+			// Label by route, never by path: /v1/wallets/{id} is one series,
+			if *route == "" {
+				*route = "unmatched"
+			}
+			if rec.status == 0 {
+				rec.status = http.StatusOK
+			}
+			span := trace.SpanFromContext(r.Context())
+			span.SetName(r.Method + " " + *route)
+			span.SetAttributes(attribute.String("http.route", *route))
+			requestDuration.WithLabelValues(r.Method, *route, strconv.Itoa(rec.status)).
+				Observe(time.Since(start).Seconds())
+		}))
 	}
 }
 
@@ -95,14 +115,14 @@ func Timeout(timeout time.Duration) Middleware {
 	}
 }
 
-type responseWriter struct {
+type statusRecorder struct {
 	http.ResponseWriter
-	statusCode int
+	status int
 }
 
-func (rw *responseWriter) WriteHeader(code int) {
-	rw.statusCode = code
-	rw.ResponseWriter.WriteHeader(code)
+func (r *statusRecorder) WriteHeader(code int) {
+	r.status = code
+	r.ResponseWriter.WriteHeader(code)
 }
 
 func Logging() Middleware {
@@ -110,12 +130,8 @@ func Logging() Middleware {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			start := time.Now()
 
-			rw := &responseWriter{
-				ResponseWriter: w,
-				statusCode:     http.StatusOK,
-			}
-
-			next.ServeHTTP(rw, r)
+			rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+			next.ServeHTTP(rec, r)
 
 			latency := fmt.Sprintf("%dms", time.Since(start).Milliseconds())
 
@@ -124,8 +140,8 @@ func Logging() Middleware {
 				"HTTP Request Processed",
 				"method", r.Method,
 				"path", r.URL.Path,
-				"status-code", rw.statusCode,
-				"status", http.StatusText(rw.statusCode),
+				"status-code", rec.status,
+				"status", http.StatusText(rec.status),
 				"latency", latency,
 			)
 		})
@@ -161,4 +177,12 @@ func Authed(verifier *auth.Verifier) Middleware {
 			next.ServeHTTP(w, r.WithContext(dctx))
 		})
 	}
+}
+
+func quiet(r *http.Request) bool {
+	switch r.URL.Path {
+	case "/healthz", "/readyz", "/metrics":
+		return true
+	}
+	return false
 }

@@ -24,16 +24,27 @@ type Bus struct {
 	streamed atomic.Bool
 }
 
-func Connect(url, service string, logger *slog.Logger) (*Bus, error) {
+func Connect(url, name string, logger *slog.Logger) (*Bus, error) {
 	nc, err := nats.Connect(url,
-		nats.Name(service),
+		nats.Name(name),
+		nats.Timeout(2*time.Second),
+		nats.ReconnectWait(time.Second),
 		nats.RetryOnFailedConnect(true),
 		nats.MaxReconnects(-1),
 		nats.ReconnectBufSize(-1),
+		nats.ReconnectHandler(func(c *nats.Conn) { logger.Info("nats: reconnected") }),
 		nats.DisconnectErrHandler(func(_ *nats.Conn, err error) {
-			logger.Warn("nats: disconnected", "err", err)
+			if err != nil {
+				logger.Warn("nats: disconnected", "error", err)
+			}
 		}),
-		nats.ReconnectHandler(func(c *nats.Conn) { logger.Info("nats: connected again") }),
+		nats.ErrorHandler(func(_ *nats.Conn, sub *nats.Subscription, err error) {
+			if sub != nil {
+				logger.Error("nats error", "subject", sub.Subject, "err", err)
+				return
+			}
+			logger.Error("nats error", "err", err)
+		}),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("nats: %w", err)

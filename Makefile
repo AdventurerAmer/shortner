@@ -1,4 +1,5 @@
 # constants
+VERSION ?= $(shell git describe --always --dirty)
 
 AUTH_DB_URL := postgres://shortner:shortner@localhost:5432/auth?sslmode=disable
 export AUTH_DB_URL
@@ -107,37 +108,39 @@ gen-auth-keys:
 	@openssl pkey -in secrets/auth/ed25519.pem -pubout -out secrets/auth/ed25519.pub.pem
 	@ls -l secrets
 
+run-%: export OTEL_EXPORTER_OTLP_ENDPOINT = http://localhost:4318
+
 # utilties
 PHONY: run-migrate
 run-migrate:
-	@go build -o ./bin/migrate ./cmd/migrate
+	@go build -o "-X main.version=$(VERSION)" ./bin/migrate ./cmd/migrate
 	@./bin/migrate -env-file=.env.development
 
 # services
 PHONY: run-analytics run-auth run-clicks run-notify run-redirecting run-shortening
 
 run-auth:
-	@go build -o ./bin/auth ./cmd/auth
+	@go build -ldflags "-X main.version=$(VERSION)" -o ./bin/auth ./cmd/auth
 	@./bin/auth -env-file=.env.development
 
 run-shortening:
-	@go build -o ./bin/shortening ./cmd/shortening
+	@go build -ldflags "-X main.version=$(VERSION)" -o ./bin/shortening ./cmd/shortening
 	@./bin/shortening -env-file=.env.development
 
 run-redirecting:
-	@go build -o ./bin/redirecting ./cmd/redirecting
+	@go build -ldflags "-X main.version=$(VERSION)" -o ./bin/redirecting ./cmd/redirecting
 	@./bin/redirecting -env-file=.env.development
 
 run-analytics:
-	@go build -o ./bin/analytics ./cmd/analytics
+	@go build -ldflags "-X main.version=$(VERSION)" -o ./bin/analytics ./cmd/analytics
 	@./bin/analytics -env-file=.env.development
 
 run-worker:
-	@go build -o ./bin/worker ./cmd/worker
+	@go build -ldflags "-X main.version=$(VERSION)" -o ./bin/worker ./cmd/worker
 	@./bin/worker -env-file=.env.development
 
 run-notify:
-	@go build -o ./bin/notify ./cmd/notify
+	@go build -ldflags "-X main.version=$(VERSION)" -o ./bin/notify ./cmd/notify
 	@./bin/notify -env-file=.env.development
 
 # docker

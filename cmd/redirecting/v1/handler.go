@@ -1,11 +1,9 @@
 package v1
 
 import (
-	"fmt"
 	"net/http"
 
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
-	"github.com/AdventurerAmer/shortner/internal/platform/telemetry"
 )
 
 type handler struct {
@@ -17,13 +15,10 @@ func newHandler(service ports.RedirectingService) *handler {
 }
 
 func (h *handler) redirect(w http.ResponseWriter, r *http.Request) error {
-	dctx, span := telemetry.NewSpan(r.Context(), "handler: redirect")
-	defer span.End()
-
 	req := ports.RedirectRequest{Alias: r.PathValue("alias")}
-	resp, err := h.service.Redirect(dctx, req)
+	resp, err := h.service.Redirect(r.Context(), req)
 	if err != nil {
-		return fmt.Errorf("redirect: %w", err)
+		return err
 	}
 
 	// http.StatusFound represents a temporary (302) redirect

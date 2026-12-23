@@ -8,7 +8,6 @@ import (
 	"github.com/AdventurerAmer/shortner/errs"
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
-	"github.com/AdventurerAmer/shortner/internal/platform/telemetry"
 	gocql "github.com/apache/cassandra-gocql-driver/v2"
 	"github.com/google/uuid"
 )
@@ -23,18 +22,12 @@ func NewCassandra(session *gocql.Session, cache ports.Cache) *Cassandra {
 }
 
 func (repo *Cassandra) Create(ctx context.Context, m *domain.URLMapping) error {
-	dctx, span := telemetry.NewSpan(ctx, "cassandra url mapping: create",
-		telemetry.StrAttr("longURL", m.LongURL))
-	defer span.End()
-
 	stmt := `
 		INSERT INTO shortner.url_mappings (alias, user_id, long_url, created_at)
 		VALUES (?, ?, ?, ?)`
 
 	q := repo.session.Query(stmt, m.Alias, gocql.UUID(m.UserId), m.LongURL, m.CreatedAt)
-	if err := q.ExecContext(dctx); err != nil {
-		span.RecordError(err)
-
+	if err := q.ExecContext(ctx); err != nil {
 		var alreadyExists gocql.RequestErrAlreadyExists
 		switch {
 		case errors.As(err, &alreadyExists):
@@ -47,14 +40,8 @@ func (repo *Cassandra) Create(ctx context.Context, m *domain.URLMapping) error {
 }
 
 func (repo *Cassandra) Get(ctx context.Context, alias string) (*domain.URLMapping, error) {
-	dctx, span := telemetry.NewSpan(ctx,
-		"Cassandra URL Mapping: Get",
-		telemetry.StrAttr("alias", alias),
-	)
-	defer span.End()
-
 	m := domain.URLMapping{Alias: alias}
-	cacheErr := repo.cache.Get(dctx, alias, &m)
+	cacheErr := repo.cache.Get(ctx, alias, &m)
 	if cacheErr == nil {
 		return &m, nil
 	}
@@ -64,9 +51,7 @@ func (repo *Cassandra) Get(ctx context.Context, alias string) (*domain.URLMappin
 		FROM shortner.url_mappings
 		WHERE alias = ?`
 	query := repo.session.Query(stmt, alias).Consistency(gocql.One)
-	if err := query.ScanContext(dctx, &m.LongURL, &userId, &m.CreatedAt); err != nil {
-		span.RecordError(err)
-
+	if err := query.ScanContext(ctx, &m.LongURL, &userId, &m.CreatedAt); err != nil {
 		switch {
 		case errors.Is(err, gocql.ErrNotFound):
 			return nil, ports.ErrURLMappingNotFound
@@ -76,8 +61,8 @@ func (repo *Cassandra) Get(ctx context.Context, alias string) (*domain.URLMappin
 	m.UserId = uuid.UUID(userId)
 	if errors.Is(cacheErr, errs.NotFound) {
 		// value of zero here indication a no TTL
-		if err := repo.cache.Put(dctx, alias, m, 0); err != nil {
-			slog.WarnContext(dctx, "failed to set cache entry", "key", alias, "error", err)
+		if err := repo.cache.Put(ctx, alias, m, 0); err != nil {
+			slog.WarnContext(ctx, "failed to set cache entry", "key", alias, "error", err)
 		}
 	}
 	return &m, nil

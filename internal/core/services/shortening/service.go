@@ -9,7 +9,6 @@ import (
 	"github.com/AdventurerAmer/shortner/errs"
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
-	"github.com/AdventurerAmer/shortner/internal/platform/telemetry"
 )
 
 type Config struct {
@@ -30,11 +29,7 @@ func New(cfg Config) ports.ShorteningService {
 }
 
 func (srv *service) Shorten(ctx context.Context, req ports.ShortenURLRequest) (ports.ShortenURLResponse, error) {
-	dctx, span := telemetry.NewSpan(ctx, "shortening service: shorten")
-	defer span.End()
-
 	if err := errs.Validate(&req); err != nil {
-		span.RecordError(err)
 		return ports.ShortenURLResponse{}, err
 	}
 
@@ -44,8 +39,7 @@ func (srv *service) Shorten(ctx context.Context, req ports.ShortenURLRequest) (p
 		LongURL:   req.LongURL,
 		CreatedAt: time.Now().UTC(),
 	}
-	if err := srv.Store.Create(dctx, &m); err != nil {
-		span.RecordError(err)
+	if err := srv.Store.Create(ctx, &m); err != nil {
 		return ports.ShortenURLResponse{}, err
 	}
 	resp := ports.ShortenURLResponse{Alias: m.Alias}
