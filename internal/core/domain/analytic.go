@@ -14,7 +14,7 @@ type RedirectedV1Payload struct {
 	Alias string `json:"alias"`
 }
 
-func NewURedirectedV1(userId uuid.UUID, alias string) (Event, error) {
+func NewRedirectedV1(userId uuid.UUID, alias string) (Event, error) {
 	payload := RedirectedV1Payload{Alias: alias}
 	return NewEvent(userId, RedirectedV1, payload)
 }

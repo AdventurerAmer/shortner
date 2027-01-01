@@ -66,8 +66,8 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 	}
 
 	store := analyticsstore.NewClickHouse(conn, ports.NewCacheStub(), 5*time.Minute)
-
-	service := analytics.New(analytics.Config{Store: store})
+	service := analytics.New(store)
+	h := analytics.NewHTTPHandler(service)
 
 	srv := web.New(logger)
 	srv.AddCheck("clickhouse", conn.Ping)
@@ -80,9 +80,8 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 	srv.Use(web.Timeout(2 * time.Second))
 	srv.Use(web.Authed(auth.NewVerifier(pubKey)))
 
-	h := newHandlers(service)
-	srv.Handle("GET /v1/analytic/{alias}", h.getAnalytic)
-	srv.Handle("GET /v1/analytics", h.getAnalytics)
+	srv.Handle("GET /v1/analytic/{alias}", h.GetAnalytic)
+	srv.Handle("GET /v1/analytics", h.GetAnalytics)
 
 	return srv.Run(sigCtx, ":3031", 10*time.Second)
 }

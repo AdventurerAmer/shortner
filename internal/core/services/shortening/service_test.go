@@ -30,7 +30,8 @@ func TestShorteningService_CassandraRepo(t *testing.T) {
 	}
 
 	store := urlmappingstore.NewCassandra(session, ports.NewCacheStub())
-	service := New(Config{Store: store})
+	nodeId := "ab"
+	service := New(store, nodeId)
 
 	t.Run("ShortenSucceedsForValidInput", func(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Second)

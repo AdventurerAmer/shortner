@@ -26,7 +26,7 @@ func NewPostgres(pool *pgxpool.Pool) *Postgres {
 func (p *Postgres) Add(ctx context.Context, e domain.Event) error {
 	const query = `
 		INSERT INTO outbox(user_id, type, payload, trace_context)
-		VALUES($1, $2, $3)`
+		VALUES($1, $2, $3, $4)`
 
 	if _, err := postgres.Exec(ctx, p.pool, query, e.AggregateId, e.Type, e.Payload, telemetry.Carry(ctx)); err != nil {
 		return err

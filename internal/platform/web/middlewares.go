@@ -14,7 +14,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promauto"
 
-	"github.com/AdventurerAmer/shortner/internal/core/services/auth"
+	"github.com/AdventurerAmer/shortner/internal/core/ports"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
@@ -155,7 +155,7 @@ func UserId(ctx context.Context) uuid.UUID {
 	return userId
 }
 
-func Authed(verifier *auth.Verifier) Middleware {
+func Authed(verifier ports.AuthVerifier) Middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			prefix := "Bearer "

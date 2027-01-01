@@ -101,8 +101,7 @@ func run(cfg *config.Config, service, version string, logger *logging.Logger) er
 			store, domain.TokenKindPasswordReset, 10*time.Minute),
 	}
 	authService := auth.New(authServiceCfg)
-
-	h := newHandler(authService)
+	h := auth.NewHTTPHandler(authService)
 
 	srv := web.New(logger)
 	srv.AddCheck("postgres", pool.Ping)
@@ -121,18 +120,18 @@ func run(cfg *config.Config, service, version string, logger *logging.Logger) er
 
 	authed := web.Authed(auth.NewVerifier(pubKey))
 
-	srv.Handle("POST /v1/auth/register", h.register)
-	srv.Handle("POST /v1/auth/login", h.login)
-	srv.Handle("POST /v1/auth/logout", h.logout)
-	srv.Handle("POST /v1/auth/refresh", h.refresh)
+	srv.Handle("POST /v1/auth/register", h.Register)
+	srv.Handle("POST /v1/auth/login", h.Login)
+	srv.Handle("POST /v1/auth/logout", h.Logout)
+	srv.Handle("POST /v1/auth/refresh", h.Refresh)
 
-	srv.Handle("GET /v1/auth/me", h.me, authed)
+	srv.Handle("GET /v1/auth/me", h.Me, authed)
 
-	srv.Handle("POST /v1/auth/verify", h.sendVerification)
-	srv.Handle("GET /v1/auth/verify", h.verify)
+	srv.Handle("POST /v1/auth/verify", h.SendVerification)
+	srv.Handle("GET /v1/auth/verify", h.Verify)
 
-	srv.Handle("POST /v1/auth/forgot-password", h.forgotPassword)
-	srv.Handle("POST /v1/auth/reset-password", h.resetPassword)
+	srv.Handle("POST /v1/auth/forgot-password", h.ForgotPassword)
+	srv.Handle("POST /v1/auth/reset-password", h.ResetPassword)
 
 	return srv.Run(sigCtx, ":3032", 10*time.Second)
 }

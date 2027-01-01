@@ -13,6 +13,7 @@ import (
 
 	"github.com/AdventurerAmer/shortner/config"
 	"github.com/AdventurerAmer/shortner/internal/core/domain"
+	"github.com/AdventurerAmer/shortner/internal/core/services/notify"
 	notifydb "github.com/AdventurerAmer/shortner/internal/db/notify"
 	"github.com/AdventurerAmer/shortner/internal/mailer"
 	"github.com/AdventurerAmer/shortner/internal/platform/nats"
@@ -69,26 +70,23 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 	}
 	defer bus.Close()
 
-	h := &handler{
-		authURL:   cfg.Services.AuthURL,
-		templates: template.Must(template.ParseFS(templates, "templates/*.html")),
-		mailer:    mailer.New(&cfg.Mailer),
-	}
+	tmpl := template.Must(template.ParseFS(templates, "templates/*.html"))
+	h := notify.NewHandler(cfg.Services.AuthURL, tmpl, mailer.New(&cfg.Mailer))
 
 	srv := web.New(logger)
 	srv.AddCheck("postgres", pool.Ping)
 	srv.AddCheck("nats", bus.Ping)
 
 	srv.Go("user created consumer", nats.NewConsumer(
-		bus, store, "user-created", domain.UserCreatedV1, h.onUserCreated, logger,
+		bus, store, "user-created", domain.UserCreatedV1, h.OnUserCreated, logger,
 	).Run)
 
 	srv.Go("user verification consumer", nats.NewConsumer(
-		bus, store, "user-verification", domain.UserVerifitedV1, h.onUserVerification, logger,
+		bus, store, "user-verification", domain.UserVerifitedV1, h.OnUserVerification, logger,
 	).Run)
 
 	srv.Go("password reset consumer", nats.NewConsumer(
-		bus, store, "password-reset", domain.PasswordResetV1, h.onPasswordReset, logger,
+		bus, store, "password-reset", domain.PasswordResetV1, h.OnPasswordReset, logger,
 	).Run)
 
 	return srv.Run(sigCtx, ":3034", 10*time.Second)

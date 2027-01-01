@@ -97,8 +97,8 @@ func (c *ClickHouse) GetAll(ctx context.Context, userId, cursor string, limit in
 		}
 	}
 
-	page := domain.Page[domain.Analytic]{NextCursor: nextCursor}
-	if len(data) > 0 {
+	page := domain.Page[domain.Analytic]{Data: data, NextCursor: nextCursor}
+	if len(data) > limit {
 		page.Data = data[:len(data)-1]
 	}
 	return &page, nil

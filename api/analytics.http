@@ -53,12 +53,7 @@ GET {{redirectingBaseURL}}/v1/redirect/{{alias}}
 GET {{baseURL}}/v1/analytic/{{alias}}
 Authorization: Bearer {{access_token}}
 
-### get analytics
-# @name analytics
-GET {{baseURL}}/v1/analytics?limit=1
-Authorization: Bearer {{access_token}}
-
-### run once here to get the cursor
+### get analytics: run once here to get the cursor
 # @name analytics
 GET {{baseURL}}/v1/analytics?limit=1
 Authorization: Bearer {{access_token}}

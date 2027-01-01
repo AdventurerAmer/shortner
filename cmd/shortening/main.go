@@ -62,8 +62,8 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 		return fmt.Errorf("migrate: %w", err)
 	}
 
-	service := shortening.New(shortening.Config{Store: store, NodeId: "s1"})
-	h := newHandler(service)
+	service := shortening.New(store, "s1")
+	h := shortening.NewHTTPHandler(service)
 
 	srv := web.New(logger)
 	srv.AddCheck("cassandra", func(ctx context.Context) error {
@@ -78,7 +78,7 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 	srv.Use(web.Timeout(2 * time.Second))
 	srv.Use(web.Authed(auth.NewVerifier(pubKey)))
 
-	srv.Handle("POST /v1/shorten", h.shorten)
+	srv.Handle("POST /v1/shorten", h.Shorten)
 
 	return srv.Run(sigCtx, ":3036", 10*time.Second)
 }

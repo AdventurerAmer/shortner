@@ -78,6 +78,14 @@ type AuthService interface {
 	ResetPassword(ctx context.Context, req ResetPasswordRequest) (ResetPasswordResponse, error)
 }
 
+type TokenUser struct {
+	Id uuid.UUID
+}
+
+type AuthVerifier interface {
+	Verify(token string) (TokenUser, error)
+}
+
 type RegisterRequest struct {
 	Email    string `json:"email" validate:"required,email"`
 	Handle   string `json:"handle" validate:"required,min=3,max=32"`

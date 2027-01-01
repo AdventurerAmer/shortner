@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/AdventurerAmer/shortner/errs"
+	"github.com/AdventurerAmer/shortner/internal/core/ports"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 )
@@ -43,11 +44,7 @@ func NewVerifier(key ed25519.PublicKey) *Verifier {
 	}
 }
 
-type TokenUser struct {
-	Id uuid.UUID
-}
-
-func (v *Verifier) Verify(token string) (TokenUser, error) {
+func (v *Verifier) Verify(token string) (ports.TokenUser, error) {
 	var claims Claims
 	_, err := v.parser.ParseWithClaims(token, &claims, func(t *jwt.Token) (any, error) {
 		if kid, _ := t.Header["kid"].(string); kid != v.keyId {
@@ -56,13 +53,13 @@ func (v *Verifier) Verify(token string) (TokenUser, error) {
 		return v.key, nil
 	})
 	if err != nil {
-		return TokenUser{}, fmt.Errorf("%w: %w", ErrInvalidToken, err)
+		return ports.TokenUser{}, fmt.Errorf("%w: %w", ErrInvalidToken, err)
 	}
 	id, err := uuid.Parse(claims.Subject)
 	if err != nil {
-		return TokenUser{}, fmt.Errorf("%w: subject %q is not a user ID", ErrInvalidToken, claims.Subject)
+		return ports.TokenUser{}, fmt.Errorf("%w: subject %q is not a user ID", ErrInvalidToken, claims.Subject)
 	}
-	return TokenUser{Id: id}, nil
+	return ports.TokenUser{Id: id}, nil
 }
 
 // ReadPublicKey reads an Ed25519 public key from a PEM file, in the PKIX

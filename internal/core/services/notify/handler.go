@@ -1,4 +1,4 @@
-package main
+package notify
 
 import (
 	"bytes"
@@ -13,13 +13,21 @@ import (
 	"github.com/AdventurerAmer/shortner/internal/mailer"
 )
 
-type handler struct {
+type Handler struct {
 	authURL   string
 	templates *template.Template
 	mailer    *mailer.Mailer
 }
 
-func (h *handler) onUserCreated(ctx context.Context, e domain.Event) error {
+func NewHandler(authURL string, templates *template.Template, mailer *mailer.Mailer) *Handler {
+	return &Handler{
+		authURL:   authURL,
+		templates: templates,
+		mailer:    mailer,
+	}
+}
+
+func (h *Handler) OnUserCreated(ctx context.Context, e domain.Event) error {
 	if err := errs.Validate(e); err != nil {
 		return err
 	}
@@ -38,7 +46,7 @@ func (h *handler) onUserCreated(ctx context.Context, e domain.Event) error {
 	return h.verifyUser(ctx, payload.Handle, payload.Email, t, expiresAt)
 }
 
-func (h *handler) onUserVerification(ctx context.Context, e domain.Event) error {
+func (h *Handler) OnUserVerification(ctx context.Context, e domain.Event) error {
 	if err := errs.Validate(e); err != nil {
 		return err
 	}
@@ -55,7 +63,7 @@ func (h *handler) onUserVerification(ctx context.Context, e domain.Event) error 
 	return h.verifyUser(ctx, payload.Handle, payload.Email, payload.Token, payload.ExpiresAt)
 }
 
-func (h *handler) onPasswordReset(ctx context.Context, e domain.Event) error {
+func (h *Handler) OnPasswordReset(ctx context.Context, e domain.Event) error {
 	if err := errs.Validate(e); err != nil {
 		return err
 	}
@@ -72,7 +80,7 @@ func (h *handler) onPasswordReset(ctx context.Context, e domain.Event) error {
 	return h.resetPassword(ctx, payload.Handle, payload.Email, payload.Token, payload.ExpiresAt)
 }
 
-func (h *handler) verifyUser(ctx context.Context, handle, email string, token string, expiresAt time.Time) error {
+func (h *Handler) verifyUser(ctx context.Context, handle, email string, token string, expiresAt time.Time) error {
 	now := time.Now().UTC()
 	if now.After(expiresAt) {
 		return nil
@@ -107,7 +115,7 @@ func (h *handler) verifyUser(ctx context.Context, handle, email string, token st
 	return nil
 }
 
-func (h *handler) resetPassword(ctx context.Context, handle, email string, token string, expiresAt time.Time) error {
+func (h *Handler) resetPassword(ctx context.Context, handle, email string, token string, expiresAt time.Time) error {
 	now := time.Now().UTC()
 	if now.After(expiresAt) {
 		return nil

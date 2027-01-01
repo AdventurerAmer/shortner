@@ -34,8 +34,7 @@ func TestAnalyticsService(t *testing.T) {
 		t.Fatalf("connect: %+v", err)
 	}
 	store := analyticsstore.NewClickHouse(conn, ports.NewCacheStub(), time.Nanosecond)
-
-	service := New(Config{Store: store})
+	service := New(store)
 
 	t.Run("GetSucceedsForValidInput", func(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Second)

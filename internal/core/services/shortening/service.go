@@ -11,24 +11,21 @@ import (
 	"github.com/AdventurerAmer/shortner/internal/core/ports"
 )
 
-type Config struct {
-	Store  ports.URLMappingsStore
-	NodeId string
-}
-
-type service struct {
-	Config
+type Service struct {
+	Store     ports.URLMappingsStore
+	NodeId    string
 	snowflake *Snowflake
 }
 
-func New(cfg Config) ports.ShorteningService {
-	return &service{
-		Config:    cfg,
+func New(store ports.URLMappingsStore, nodeId string) *Service {
+	return &Service{
+		Store:     store,
+		NodeId:    nodeId,
 		snowflake: NewSnowflake(),
 	}
 }
 
-func (srv *service) Shorten(ctx context.Context, req ports.ShortenURLRequest) (ports.ShortenURLResponse, error) {
+func (srv *Service) Shorten(ctx context.Context, req ports.ShortenURLRequest) (ports.ShortenURLResponse, error) {
 	if err := errs.Validate(&req); err != nil {
 		return ports.ShortenURLResponse{}, err
 	}
@@ -46,7 +43,7 @@ func (srv *service) Shorten(ctx context.Context, req ports.ShortenURLRequest) (p
 	return resp, nil
 }
 
-func (srv *service) NextAlias() string {
+func (srv *Service) NextAlias() string {
 	snowflake := srv.snowflake.NextInt64()
 	return srv.NodeId + encode(snowflake)
 }

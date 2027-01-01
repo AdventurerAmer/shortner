@@ -51,6 +51,7 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 	}
 	defer session.Close()
 
+	// TODO: we shouldn't migrate here
 	if err := cassandra.Migrate(cfg.Infra.Cassandra.URL, urlmappingdb.Migrations); err != nil {
 		return fmt.Errorf("migrate: %w", err)
 	}
@@ -69,11 +70,8 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 	defer bus.Close()
 
 	store := urlmappingstore.NewCassandra(session, redis.NewCache(rdb))
-
-	redirectingCfg := redirecting.Config{Store: store, Bus: bus}
-	service := redirecting.New(redirectingCfg)
-
-	handlers := newHandler(service)
+	service, shutdown := redirecting.New(store, bus, 128, 1024)
+	defer shutdown()
 
 	srv := web.New(logger)
 	srv.AddCheck("cassandra", func(ctx context.Context) error {
@@ -87,7 +85,7 @@ func run(cfg *config.Config, logger *logging.Logger) error {
 	srv.Use(web.Recover(cfg.Env))
 	srv.Use(web.Timeout(2 * time.Second))
 
-	srv.Handle("GET /v1/redirect/{alias}", handlers.redirect)
+	srv.Handle("GET /v1/redirect/{alias}", redirecting.NewHTTPHandler(service).Redirect)
 
 	return srv.Run(sigCtx, ":3035", 10*time.Second)
 }

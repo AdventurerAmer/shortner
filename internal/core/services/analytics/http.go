@@ -1,4 +1,4 @@
-package main
+package analytics
 
 import (
 	"net/http"
@@ -8,15 +8,15 @@ import (
 	"github.com/AdventurerAmer/shortner/internal/platform/web"
 )
 
-type handler struct {
-	service ports.AnalyticsService
+type httpHandler struct {
+	service *Service
 }
 
-func newHandlers(service ports.AnalyticsService) *handler {
-	return &handler{service: service}
+func NewHTTPHandler(service *Service) *httpHandler {
+	return &httpHandler{service: service}
 }
 
-func (h *handler) getAnalytic(w http.ResponseWriter, r *http.Request) error {
+func (h *httpHandler) GetAnalytic(w http.ResponseWriter, r *http.Request) error {
 	userId := web.UserId(r.Context())
 
 	req := ports.GetAnalyticRequest{
@@ -33,7 +33,7 @@ func (h *handler) getAnalytic(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-func (h *handler) getAnalytics(w http.ResponseWriter, r *http.Request) error {
+func (h *httpHandler) GetAnalytics(w http.ResponseWriter, r *http.Request) error {
 	userId := web.UserId(r.Context())
 
 	limit, err := strconv.Atoi(r.URL.Query().Get("limit"))

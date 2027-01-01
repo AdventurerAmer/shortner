@@ -30,7 +30,8 @@ func TestRedirectingService(t *testing.T) {
 	}
 
 	store := urlmappingstore.NewCassandra(session, ports.NewCacheStub())
-	service := New(Config{Store: store, Bus: ports.NewBusStub()})
+	service, shutdown := New(store, ports.NewBusStub(), 128, 1024)
+	defer shutdown()
 
 	t.Run("RedirectSucceedsForValidInput", func(t *testing.T) {
 		m := domain.URLMapping{

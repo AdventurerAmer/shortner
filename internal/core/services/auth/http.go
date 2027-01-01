@@ -1,4 +1,4 @@
-package main
+package auth
 
 import (
 	"net/http"
@@ -7,15 +7,15 @@ import (
 	"github.com/AdventurerAmer/shortner/internal/platform/web"
 )
 
-type handler struct {
-	service ports.AuthService
+type HTTPHandler struct {
+	service *Service
 }
 
-func newHandler(service ports.AuthService) *handler {
-	return &handler{service: service}
+func NewHTTPHandler(service *Service) *HTTPHandler {
+	return &HTTPHandler{service: service}
 }
 
-func (h *handler) register(w http.ResponseWriter, r *http.Request) error {
+func (h *HTTPHandler) Register(w http.ResponseWriter, r *http.Request) error {
 	var req ports.RegisterRequest
 	if err := web.ReadJSON(r, &req); err != nil {
 		return err
@@ -30,7 +30,7 @@ func (h *handler) register(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-func (h *handler) login(w http.ResponseWriter, r *http.Request) error {
+func (h *HTTPHandler) Login(w http.ResponseWriter, r *http.Request) error {
 	var req ports.LoginRequest
 	if err := web.ReadJSON(r, &req); err != nil {
 		return err
@@ -45,7 +45,7 @@ func (h *handler) login(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-func (h *handler) logout(w http.ResponseWriter, r *http.Request) error {
+func (h *HTTPHandler) Logout(w http.ResponseWriter, r *http.Request) error {
 	var req ports.LogoutRequest
 	if err := web.ReadJSON(r, &req); err != nil {
 		return err
@@ -60,7 +60,7 @@ func (h *handler) logout(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-func (h *handler) refresh(w http.ResponseWriter, r *http.Request) error {
+func (h *HTTPHandler) Refresh(w http.ResponseWriter, r *http.Request) error {
 	var req ports.RefreshRequest
 	if err := web.ReadJSON(r, &req); err != nil {
 		return err
@@ -75,7 +75,7 @@ func (h *handler) refresh(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-func (h *handler) me(w http.ResponseWriter, r *http.Request) error {
+func (h *HTTPHandler) Me(w http.ResponseWriter, r *http.Request) error {
 	req := ports.GetUserRequest{Id: web.UserId(r.Context())}
 	resp, err := h.service.GetUser(r.Context(), req)
 	if err != nil {
@@ -86,7 +86,7 @@ func (h *handler) me(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-func (h *handler) sendVerification(w http.ResponseWriter, r *http.Request) error {
+func (h *HTTPHandler) SendVerification(w http.ResponseWriter, r *http.Request) error {
 	var req ports.SendVerificationRequest
 	if err := web.ReadJSON(r, &req); err != nil {
 		return err
@@ -101,7 +101,7 @@ func (h *handler) sendVerification(w http.ResponseWriter, r *http.Request) error
 	return nil
 }
 
-func (h *handler) verify(w http.ResponseWriter, r *http.Request) error {
+func (h *HTTPHandler) Verify(w http.ResponseWriter, r *http.Request) error {
 	token := r.URL.Query().Get("token")
 	req := ports.VerifyRequest{Token: token}
 	resp, err := h.service.VerifyUser(r.Context(), req)
@@ -113,7 +113,7 @@ func (h *handler) verify(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-func (h *handler) forgotPassword(w http.ResponseWriter, r *http.Request) error {
+func (h *HTTPHandler) ForgotPassword(w http.ResponseWriter, r *http.Request) error {
 	var req ports.ForgotPasswordRequest
 	if err := web.ReadJSON(r, &req); err != nil {
 		return err
@@ -128,7 +128,7 @@ func (h *handler) forgotPassword(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-func (h *handler) resetPassword(w http.ResponseWriter, r *http.Request) error {
+func (h *HTTPHandler) ResetPassword(w http.ResponseWriter, r *http.Request) error {
 	var req ports.ResetPasswordRequest
 	if err := web.ReadJSON(r, &req); err != nil {
 		return err
